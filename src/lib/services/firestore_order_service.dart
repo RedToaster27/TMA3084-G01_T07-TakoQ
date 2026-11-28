@@ -24,7 +24,7 @@ class FirestoreOrderService {
       final current = counterSnapshot.data()?['current'] as int? ?? 0;
       final nextQueueNumber = current + 1;
 
-      transaction.set(orderRef, {'current': nextQueueNumber});
+      transaction.set(counterRef, {'current': nextQueueNumber});
 
       transaction.set(orderRef, {
         'queueNumber': nextQueueNumber,
