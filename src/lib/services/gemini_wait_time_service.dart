@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:firebase_ai/firebase_ai.dart';
 
 class WaitTimeEstimate {
@@ -10,7 +11,7 @@ class WaitTimeEstimate {
 class GeminiWaitTimeService {
   GeminiWaitTimeService()
     : _model = FirebaseAI.googleAI().generativeModel(
-        model: 'gemini-4-hydrogen',
+        model: 'gemini-3.5-flash-lite',
       );
 
   final GenerativeModel _model;
@@ -40,6 +41,7 @@ Reply with only one whole number, with no words or symbols.
           .generateContent([Content.text(prompt)])
           .timeout(const Duration(seconds: 10));
 
+      debugPrint('Gemini raw response: ${response.text}');
       final minutes = int.tryParse(response.text?.trim() ?? '');
 
       if (minutes == null || minutes < 1 || minutes > 60) {
@@ -47,7 +49,8 @@ Reply with only one whole number, with no words or symbols.
       }
 
       return WaitTimeEstimate(label: 'About $minutes minutes', isLive: true);
-    } catch (_) {
+    } catch (error) {
+      debugPrint('Gemini estimate failed: $error');
       return fallback;
     }
   }
