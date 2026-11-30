@@ -9,6 +9,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 
 import 'firebase_options.dart';
+import 'theme/takoq_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,15 +28,7 @@ class TakoQApp extends StatelessWidget {
     return MaterialApp(
       title: 'TakoQ Demo',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF2F6B4F),
-          primary: const Color(0xFF2F6B4F),
-          secondary: const Color(0xFFE87524),
-          surface: const Color(0xFFF7F4EF),
-        ),
-      ),
+      theme: buildTakoQTheme(),
       home: const _TempShell(),
     );
   }
