@@ -1,4 +1,5 @@
-﻿import 'package:cloud_firestore/cloud_firestore.dart';
+﻿import 'package:firebase_core/firebase_core.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../services/firestore_order_service.dart';
@@ -56,8 +57,8 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   ];
 
   final TextEditingController _customerNameController = TextEditingController();
-  final FirestoreOrderService _orderService = FirestoreOrderService();
-  final GeminiWaitTimeService _waitTimeService = GeminiWaitTimeService();
+  FirestoreOrderService get _orderService => FirestoreOrderService();
+  GeminiWaitTimeService get _waitTimeService => GeminiWaitTimeService();
 
   final Map<String, int> _quantities = <String, int>{
     for (final item in _menuItems) item.name: 0,
@@ -95,6 +96,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   }
 
   Future<void> _refreshWaitTimeEstimate() async {
+    if (Firebase.apps.isEmpty) return;
     setState(() => _isLoadingWaitTime = true);
     final estimate = await _waitTimeService.estimate(
       ordersAhead: 0,
@@ -230,43 +232,43 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                 ),
                 const SizedBox(height: 16),
               ],
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              Wrap(
+                spacing: 16,
+                runSpacing: 12,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.start,
                 children: <Widget>[
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          'ORDER MANAGEMENT',
-                          style: TextStyle(
-                            color: TakoQColors.primaryGreen,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.1,
-                          ),
+                  const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        'ORDER MANAGEMENT',
+                        style: TextStyle(
+                          color: TakoQColors.primaryGreen,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.1,
                         ),
-                        SizedBox(height: 4),
-                        Text(
-                          'New Order',
-                          style: TextStyle(
-                            color: TakoQColors.textPrimary,
-                            fontSize: 32,
-                            fontWeight: FontWeight.w800,
-                          ),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'New Order',
+                        style: TextStyle(
+                          color: TakoQColors.textPrimary,
+                          fontSize: 32,
+                          fontWeight: FontWeight.w800,
                         ),
-                        SizedBox(height: 4),
-                        Text(
-                          'Create an order and send it directly to the kitchen.',
-                          style: TextStyle(
-                            color: TakoQColors.textSecondary,
-                            fontSize: 14,
-                          ),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'Create an order and send it directly to the kitchen.',
+                        style: TextStyle(
+                          color: TakoQColors.textSecondary,
+                          fontSize: 14,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 16),
                   const _QueuePreviewCard(),
                 ],
               ),
@@ -564,6 +566,49 @@ class _QueuePreviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (Firebase.apps.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        decoration: BoxDecoration(
+          color: TakoQColors.surfaceWhite,
+          borderRadius: BorderRadius.circular(TakoQRadii.card),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: <Widget>[
+                Text(
+                  'Auto-generated',
+                  style: TextStyle(
+                    color: TakoQColors.textSecondary,
+                    fontSize: 11.5,
+                  ),
+                ),
+                Text(
+                  'queue no.',
+                  style: TextStyle(
+                    color: TakoQColors.textSecondary,
+                    fontSize: 11.5,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(width: 12),
+            Text(
+              formatQueueNo(1),
+              style: const TextStyle(
+                color: TakoQColors.accentOrange,
+                fontSize: 28,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     final counterDoc = FirebaseFirestore.instance
         .collection('counters')
         .doc('queue')
@@ -756,3 +801,6 @@ class _MenuCardTile extends StatelessWidget {
     );
   }
 }
+
+
+
