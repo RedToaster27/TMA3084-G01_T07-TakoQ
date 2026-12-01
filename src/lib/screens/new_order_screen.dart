@@ -1,4 +1,5 @@
-﻿import 'package:flutter/material.dart';
+﻿import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
 
 import '../services/firestore_order_service.dart';
 import '../services/gemini_wait_time_service.dart';
@@ -8,11 +9,15 @@ import '../utils/queue_formatter.dart';
 class _MenuItemSpec {
   const _MenuItemSpec({
     required this.name,
+    required this.piecesLabel,
     required this.unitPriceRm,
+    required this.badgeColor,
   });
 
   final String name;
+  final String piecesLabel;
   final int unitPriceRm;
+  final Color badgeColor;
 }
 
 class NewOrderScreen extends StatefulWidget {
@@ -24,10 +29,30 @@ class NewOrderScreen extends StatefulWidget {
 
 class _NewOrderScreenState extends State<NewOrderScreen> {
   static const List<_MenuItemSpec> _menuItems = <_MenuItemSpec>[
-    _MenuItemSpec(name: 'Original', unitPriceRm: 8),
-    _MenuItemSpec(name: 'Cheese', unitPriceRm: 10),
-    _MenuItemSpec(name: 'Spicy Mentai', unitPriceRm: 11),
-    _MenuItemSpec(name: 'Combo', unitPriceRm: 18),
+    _MenuItemSpec(
+      name: 'Takoyaki Original',
+      piecesLabel: '6 pieces',
+      unitPriceRm: 8,
+      badgeColor: TakoQColors.accentOrange,
+    ),
+    _MenuItemSpec(
+      name: 'Cheese Takoyaki',
+      piecesLabel: '6 pieces',
+      unitPriceRm: 10,
+      badgeColor: TakoQColors.preparing,
+    ),
+    _MenuItemSpec(
+      name: 'Spicy Mentai',
+      piecesLabel: '6 pieces',
+      unitPriceRm: 11,
+      badgeColor: TakoQColors.accentOrange,
+    ),
+    _MenuItemSpec(
+      name: 'TakoQ Combo',
+      piecesLabel: '12 pieces',
+      unitPriceRm: 18,
+      badgeColor: TakoQColors.primaryGreen,
+    ),
   ];
 
   final TextEditingController _customerNameController = TextEditingController();
@@ -47,7 +72,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   String? _lastCreatedBanner;
 
   int get _totalItems =>
-      _quantities.values.fold<int>(0, (sum, qty) => sum + qty);
+      _quantities.values.fold<int>(0, (totalQty, qty) => totalQty + qty);
 
   int get _totalAmountRm {
     var total = 0;
@@ -167,10 +192,10 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
+          constraints: const BoxConstraints(maxWidth: 1120),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
@@ -205,6 +230,47 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                 ),
                 const SizedBox(height: 16),
               ],
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          'ORDER MANAGEMENT',
+                          style: TextStyle(
+                            color: TakoQColors.primaryGreen,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.1,
+                          ),
+                        ),
+                        SizedBox(height: 4),
+                        Text(
+                          'New Order',
+                          style: TextStyle(
+                            color: TakoQColors.textPrimary,
+                            fontSize: 32,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        SizedBox(height: 4),
+                        Text(
+                          'Create an order and send it directly to the kitchen.',
+                          style: TextStyle(
+                            color: TakoQColors.textSecondary,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  const _QueuePreviewCard(),
+                ],
+              ),
+              const SizedBox(height: 18),
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
@@ -213,32 +279,48 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                 ),
                 child: Row(
                   children: <Widget>[
-                    const Icon(
-                      Icons.schedule,
-                      color: TakoQColors.primaryGreen,
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: TakoQColors.primaryGreen,
+                        borderRadius: BorderRadius.circular(TakoQRadii.button),
+                      ),
+                      child: const Icon(
+                        Icons.auto_awesome,
+                        color: TakoQColors.surfaceWhite,
+                        size: 20,
+                      ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
                           const Text(
-                            'Estimated Wait Time',
+                            'AI Smart Queue Estimate',
                             style: TextStyle(
-                              color: TakoQColors.textSecondary,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
+                              color: TakoQColors.primaryGreen,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           const SizedBox(height: 2),
                           Text(
                             _isLoadingWaitTime
                                 ? 'Updating estimate...'
-                                : _waitEstimate.label,
+                                : 'Estimated wait time: ${_waitEstimate.label}.',
                             style: const TextStyle(
                               color: TakoQColors.textPrimary,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const Text(
+                            'Updated via Gemini AI',
+                            style: TextStyle(
+                              color: TakoQColors.textSecondary,
+                              fontSize: 11.5,
                             ),
                           ),
                         ],
@@ -247,130 +329,173 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
-                        vertical: 4,
+                        vertical: 5,
                       ),
                       decoration: BoxDecoration(
                         color: TakoQColors.surfaceWhite,
                         borderRadius: BorderRadius.circular(TakoQRadii.pill),
                       ),
                       child: Text(
-                        _waitEstimate.isLive ? 'AI Estimate' : 'Standard',
+                        _waitEstimate.isLive ? 'LIVE' : 'STANDARD',
                         style: const TextStyle(
                           color: TakoQColors.primaryGreen,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 18),
               Container(
-                padding: const EdgeInsets.all(18),
+                padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
                   color: TakoQColors.surfaceWhite,
                   borderRadius: BorderRadius.circular(TakoQRadii.card),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    const Text(
-                      'Customer Name (Optional)',
-                      style: TextStyle(
-                        color: TakoQColors.textPrimary,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: _customerNameController,
-                      textInputAction: TextInputAction.done,
-                      decoration: InputDecoration(
-                        hintText: 'Walk-in customer (optional)',
-                        filled: true,
-                        fillColor: TakoQColors.scaffoldCream,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(TakoQRadii.input),
-                          borderSide: BorderSide.none,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: TakoQColors.surfaceWhite,
-                  borderRadius: BorderRadius.circular(TakoQRadii.card),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    const Text(
-                      'Takoyaki Menu',
-                      style: TextStyle(
-                        color: TakoQColors.textPrimary,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    for (int i = 0; i < _menuItems.length; i++) ...<Widget>[
-                      _MenuItemRow(
-                        item: _menuItems[i],
-                        quantity: _quantities[_menuItems[i].name] ?? 0,
-                        onDecrement: () =>
-                            _changeQuantity(_menuItems[i].name, -1),
-                        onIncrement: () =>
-                            _changeQuantity(_menuItems[i].name, 1),
-                      ),
-                      if (i < _menuItems.length - 1) const Divider(height: 20),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: TakoQColors.surfaceWhite,
-                  borderRadius: BorderRadius.circular(TakoQRadii.card),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: <Widget>[
-                        Text(
-                          'Items: $_totalItems',
-                          style: const TextStyle(
-                            color: TakoQColors.textSecondary,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
+                        const Text(
+                          'Customer name',
+                          style: TextStyle(
+                            color: TakoQColors.textPrimary,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                        Text(
-                          'Total: RM$_totalAmountRm',
-                          style: const TextStyle(
-                            color: TakoQColors.textPrimary,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: TakoQColors.scaffoldCream,
+                            borderRadius: BorderRadius.circular(TakoQRadii.pill),
+                          ),
+                          child: const Text(
+                            'OPTIONAL',
+                            style: TextStyle(
+                              color: TakoQColors.textSecondary,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _customerNameController,
+                      textInputAction: TextInputAction.done,
+                      decoration: InputDecoration(
+                        hintText: 'e.g. John',
+                        filled: true,
+                        fillColor: TakoQColors.surfaceWhite,
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(TakoQRadii.input),
+                          borderSide: const BorderSide(
+                            color: TakoQColors.scaffoldCream,
+                            width: 1.5,
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(TakoQRadii.input),
+                          borderSide: const BorderSide(
+                            color: TakoQColors.primaryGreen,
+                            width: 1.5,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: <Widget>[
+                        const Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              'Select items',
+                              style: TextStyle(
+                                color: TakoQColors.textPrimary,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'Tap + to add an item to the order',
+                              style: TextStyle(
+                                color: TakoQColors.textSecondary,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: TakoQColors.bannerMint,
+                            borderRadius: BorderRadius.circular(TakoQRadii.pill),
+                          ),
+                          child: Text(
+                            '$_totalItems items selected',
+                            style: const TextStyle(
+                              color: TakoQColors.primaryGreen,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final isWide = constraints.maxWidth >= 760;
+                        final spacing = 14.0;
+                        final cardWidth = isWide
+                            ? (constraints.maxWidth - spacing * 3) / 4
+                            : (constraints.maxWidth - spacing) / 2;
+
+                        return Wrap(
+                          spacing: spacing,
+                          runSpacing: spacing,
+                          children: <Widget>[
+                            for (final item in _menuItems)
+                              SizedBox(
+                                width: cardWidth < 160
+                                    ? constraints.maxWidth
+                                    : cardWidth,
+                                child: _MenuCardTile(
+                                  item: item,
+                                  quantity: _quantities[item.name] ?? 0,
+                                  onDecrement: () =>
+                                      _changeQuantity(item.name, -1),
+                                  onIncrement: () =>
+                                      _changeQuantity(item.name, 1),
+                                ),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 22),
                     SizedBox(
-                      height: 48,
+                      height: 52,
+                      width: double.infinity,
                       child: ElevatedButton(
                         onPressed: _isSubmitting ? null : _submitOrder,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: TakoQColors.accentOrange,
+                          backgroundColor: TakoQColors.primaryGreen,
                           foregroundColor: TakoQColors.surfaceWhite,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(
@@ -380,19 +505,46 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                         ),
                         child: _isSubmitting
                             ? const SizedBox(
-                                width: 20,
-                                height: 20,
+                                width: 22,
+                                height: 22,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
                                   color: TakoQColors.surfaceWhite,
                                 ),
                               )
-                            : const Text(
-                                'Create Order',
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                            : Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: <Widget>[
+                                  Text(
+                                    'CONFIRM & SEND TO KITCHEN • RM$_totalAmountRm',
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 0.4,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: TakoQColors.surfaceWhite,
+                                      borderRadius: BorderRadius.circular(
+                                        TakoQRadii.pill,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      '$_totalItems',
+                                      style: const TextStyle(
+                                        color: TakoQColors.primaryGreen,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                       ),
                     ),
@@ -407,8 +559,69 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   }
 }
 
-class _MenuItemRow extends StatelessWidget {
-  const _MenuItemRow({
+class _QueuePreviewCard extends StatelessWidget {
+  const _QueuePreviewCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final counterDoc = FirebaseFirestore.instance
+        .collection('counters')
+        .doc('queue')
+        .snapshots();
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      decoration: BoxDecoration(
+        color: TakoQColors.surfaceWhite,
+        borderRadius: BorderRadius.circular(TakoQRadii.card),
+      ),
+      child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        stream: counterDoc,
+        builder: (context, snapshot) {
+          final current = snapshot.data?.data()?['current'] as int? ?? 0;
+          final nextNo = formatQueueNo(current + 1);
+
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              const Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: <Widget>[
+                  Text(
+                    'Auto-generated',
+                    style: TextStyle(
+                      color: TakoQColors.textSecondary,
+                      fontSize: 11.5,
+                    ),
+                  ),
+                  Text(
+                    'queue no.',
+                    style: TextStyle(
+                      color: TakoQColors.textSecondary,
+                      fontSize: 11.5,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(width: 12),
+              Text(
+                nextNo,
+                style: const TextStyle(
+                  color: TakoQColors.accentOrange,
+                  fontSize: 28,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _MenuCardTile extends StatelessWidget {
+  const _MenuCardTile({
     required this.item,
     required this.quantity,
     required this.onDecrement,
@@ -422,57 +635,124 @@ class _MenuItemRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: <Widget>[
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                item.name,
-                style: const TextStyle(
-                  color: TakoQColors.textPrimary,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
+    final isSelected = quantity > 0;
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: TakoQColors.surfaceWhite,
+        borderRadius: BorderRadius.circular(TakoQRadii.card),
+        border: Border.all(
+          color: isSelected
+              ? TakoQColors.primaryGreen
+              : TakoQColors.scaffoldCream,
+          width: isSelected ? 1.8 : 1.2,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Container(
+            height: 92,
+            decoration: BoxDecoration(
+              color: TakoQColors.scaffoldCream,
+              borderRadius: BorderRadius.circular(TakoQRadii.button),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List<Widget>.generate(
+                3,
+                (_) => Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
+                  child: Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: item.badgeColor,
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: Container(
+                      width: 7,
+                      height: 7,
+                      decoration: const BoxDecoration(
+                        color: TakoQColors.surfaceWhite,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(height: 2),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  item.name,
+                  style: const TextStyle(
+                    color: TakoQColors.textPrimary,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
               Text(
-                'RM${item.unitPriceRm}',
+                'RM ${item.unitPriceRm}',
                 style: const TextStyle(
-                  color: TakoQColors.textSecondary,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
+                  color: TakoQColors.primaryGreen,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ],
           ),
-        ),
-        IconButton(
-          onPressed: quantity > 0 ? onDecrement : null,
-          icon: const Icon(Icons.remove_circle_outline),
-          color: TakoQColors.primaryGreen,
-        ),
-        SizedBox(
-          width: 28,
-          child: Text(
-            '$quantity',
-            textAlign: TextAlign.center,
+          const SizedBox(height: 2),
+          Text(
+            item.piecesLabel,
             style: const TextStyle(
-              color: TakoQColors.textPrimary,
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
+              color: TakoQColors.textSecondary,
+              fontSize: 12,
             ),
           ),
-        ),
-        IconButton(
-          onPressed: onIncrement,
-          icon: const Icon(Icons.add_circle_outline),
-          color: TakoQColors.primaryGreen,
-        ),
-      ],
+          const SizedBox(height: 12),
+          Container(
+            height: 36,
+            decoration: BoxDecoration(
+              color: TakoQColors.scaffoldCream,
+              borderRadius: BorderRadius.circular(TakoQRadii.button),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: <Widget>[
+                IconButton(
+                  padding: EdgeInsets.zero,
+                  onPressed: quantity > 0 ? onDecrement : null,
+                  icon: const Icon(Icons.remove, size: 16),
+                  color: TakoQColors.textPrimary,
+                ),
+                Text(
+                  '$quantity',
+                  style: const TextStyle(
+                    color: TakoQColors.textPrimary,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                IconButton(
+                  padding: EdgeInsets.zero,
+                  onPressed: onIncrement,
+                  icon: const Icon(Icons.add, size: 16),
+                  color: TakoQColors.primaryGreen,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
-
-

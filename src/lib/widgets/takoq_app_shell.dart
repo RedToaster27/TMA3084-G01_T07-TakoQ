@@ -49,31 +49,87 @@ class _TakoQAppShellState extends State<TakoQAppShell> {
         backgroundColor: TakoQColors.surfaceWhite,
         surfaceTintColor: TakoQColors.surfaceWhite,
         elevation: 0,
+        toolbarHeight: 68,
         automaticallyImplyLeading: false,
-        titleSpacing: 16,
-        title: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: <Widget>[
-              for (int i = 0; i < _navLabels.length; i++) ...<Widget>[
-                _NavTabButton(
-                  label: _navLabels[i],
-                  isSelected: _selectedIndex == i,
-                  onTap: () => setState(() => _selectedIndex = i),
+        titleSpacing: 20,
+        title: Row(
+          children: <Widget>[
+            const _TakoQBrandMark(),
+            const SizedBox(width: 24),
+            Expanded(
+              child: Center(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: TakoQColors.scaffoldCream,
+                      borderRadius: BorderRadius.circular(TakoQRadii.button),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        for (int i = 0; i < _navLabels.length; i++) ...<Widget>[
+                          _NavTabButton(
+                            label: _navLabels[i],
+                            isSelected: _selectedIndex == i,
+                            onTap: () => setState(() => _selectedIndex = i),
+                          ),
+                          if (i < _navLabels.length - 1)
+                            const SizedBox(width: 4),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
-                if (i < _navLabels.length - 1) const SizedBox(width: 8),
-              ],
-            ],
-          ),
+              ),
+            ),
+          ],
         ),
         actions: const <Widget>[
           Padding(
-            padding: EdgeInsets.only(right: 16),
+            padding: EdgeInsets.only(right: 20),
             child: _RightChromeBadge(),
           ),
         ],
       ),
       body: pages[_selectedIndex],
+    );
+  }
+}
+
+class _TakoQBrandMark extends StatelessWidget {
+  const _TakoQBrandMark();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: TakoQColors.accentOrange,
+            borderRadius: BorderRadius.circular(TakoQRadii.pill),
+          ),
+          alignment: Alignment.center,
+          child: const Icon(
+            Icons.lunch_dining,
+            color: TakoQColors.surfaceWhite,
+            size: 20,
+          ),
+        ),
+        const SizedBox(width: 10),
+        const Text(
+          'TakoQ',
+          style: TextStyle(
+            color: TakoQColors.textPrimary,
+            fontWeight: FontWeight.w800,
+            fontSize: 22,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -92,7 +148,7 @@ class _NavTabButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: isSelected ? TakoQColors.primaryGreen : Colors.transparent,
+      color: isSelected ? TakoQColors.surfaceWhite : Colors.transparent,
       borderRadius: BorderRadius.circular(TakoQRadii.button),
       child: InkWell(
         borderRadius: BorderRadius.circular(TakoQRadii.button),
@@ -103,10 +159,10 @@ class _NavTabButton extends StatelessWidget {
             label,
             style: TextStyle(
               color: isSelected
-                  ? TakoQColors.surfaceWhite
+                  ? TakoQColors.primaryGreen
                   : TakoQColors.textPrimary,
-              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-              fontSize: 14,
+              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+              fontSize: 13.5,
             ),
           ),
         ),
@@ -124,11 +180,13 @@ class _RightChromeBadge extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          width: 34,
+          height: 34,
           decoration: BoxDecoration(
             color: TakoQColors.bannerMint,
             borderRadius: BorderRadius.circular(TakoQRadii.pill),
           ),
+          alignment: Alignment.center,
           child: const Text(
             'ST',
             style: TextStyle(
@@ -138,30 +196,28 @@ class _RightChromeBadge extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(width: 8),
-        const Text(
-          'Staff Portal',
-          style: TextStyle(
-            color: TakoQColors.textPrimary,
-            fontWeight: FontWeight.w600,
-            fontSize: 13,
-          ),
-        ),
-        const SizedBox(width: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            color: TakoQColors.scaffoldCream,
-            borderRadius: BorderRadius.circular(TakoQRadii.button),
-          ),
-          child: const Text(
-            'Counter 01',
-            style: TextStyle(
-              color: TakoQColors.textSecondary,
-              fontWeight: FontWeight.w500,
-              fontSize: 12,
+        const SizedBox(width: 10),
+        const Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              'Staff Portal',
+              style: TextStyle(
+                color: TakoQColors.textPrimary,
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
             ),
-          ),
+            Text(
+              'Counter 01',
+              style: TextStyle(
+                color: TakoQColors.textSecondary,
+                fontWeight: FontWeight.w500,
+                fontSize: 11.5,
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -175,7 +231,7 @@ class _SearchPlaceholderScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Center(
       child: Text(
-        'Search (Placeholder)',
+        'Find a customer — Search (Placeholder)',
         style: TextStyle(
           color: TakoQColors.textSecondary,
           fontSize: 16,
