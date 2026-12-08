@@ -98,8 +98,18 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   Future<void> _refreshWaitTimeEstimate() async {
     if (Firebase.apps.isEmpty) return;
     setState(() => _isLoadingWaitTime = true);
+    var ordersAhead = 0;
+    try {
+      final preparingSnap = await FirebaseFirestore.instance
+          .collection('orders')
+          .where('status', isEqualTo: 'PREPARING')
+          .get();
+      ordersAhead = preparingSnap.docs.length;
+    } catch (_) {
+      ordersAhead = 0;
+    }
     final estimate = await _waitTimeService.estimate(
-      ordersAhead: 0,
+      ordersAhead: ordersAhead,
       itemCount: _totalItems,
     );
     if (!mounted) return;
@@ -135,8 +145,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
           <String, dynamic>{
             'name': item.name,
             'qty': _quantities[item.name]!,
-            'unitPriceRm': item.unitPriceRm,
-            'lineTotalRm': item.unitPriceRm * _quantities[item.name]!,
+            'unitPrice': item.unitPriceRm,
           },
     ];
 
@@ -801,6 +810,7 @@ class _MenuCardTile extends StatelessWidget {
     );
   }
 }
+
 
 
 
