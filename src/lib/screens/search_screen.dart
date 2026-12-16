@@ -127,9 +127,13 @@ class _SearchScreenState extends State<SearchScreen> {
 
                 final matchesSearch =
                     searchText.isEmpty || name.contains(searchText);
+                final isValidStatus =
+                    status == 'PREPARING' || status == 'READY';
+
                 final matchesFilter =
-                    _selectedFilter == 'All' ||
-                    status == _selectedFilter.toUpperCase();
+                    isValidStatus &&
+                    (_selectedFilter == 'All' ||
+                        status == _selectedFilter.toUpperCase());
 
                 return matchesSearch && matchesFilter;
               }).toList();
@@ -209,13 +213,28 @@ class _SearchScreenState extends State<SearchScreen> {
                           ),
                         ],
                       ),
-                      trailing: Text(
-                        orderStatus,
-                        style: TextStyle(
+                      trailing: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
                           color: isReady
-                              ? TakoQColors.ready
-                              : TakoQColors.preparing,
-                          fontWeight: FontWeight.bold,
+                              ? TakoQColors.bannerMint
+                              : TakoQColors.accentOrange.withValues(
+                                  alpha: 0.12,
+                                ),
+                          borderRadius: BorderRadius.circular(TakoQRadii.pill),
+                        ),
+                        child: Text(
+                          orderStatus,
+                          style: TextStyle(
+                            color: isReady
+                                ? TakoQColors.ready
+                                : TakoQColors.preparing,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
                         ),
                       ),
                     ),
