@@ -1,18 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../models/order.dart';
 import '../providers/order_provider.dart';
 
 class CustomerBoardScreen extends ConsumerWidget {
   const CustomerBoardScreen({super.key});
-  
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final orders = ref.watch(orderListProvider);
+
     final preparing = orders
         .where((o) => o.status == OrderStatus.preparing)
         .map((o) => o.queueNumber)
         .toList();
+
     final ready = orders
         .where((o) => o.status == OrderStatus.readyForPickup)
         .map((o) => o.queueNumber)
@@ -23,6 +26,7 @@ class CustomerBoardScreen extends ConsumerWidget {
       body: SafeArea(
         child: Column(
           children: [
+            // TakoQ Header and AI Estimate
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
               child: Row(
@@ -47,7 +51,8 @@ class CustomerBoardScreen extends ConsumerWidget {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: const Text(
-                        'AI SMART QUEUE ESTIMATE  ·  Approx. 8–12 minutes\n(Static for Demo 1 — Gemini later)',
+                        'AI SMART QUEUE ESTIMATE · Approx. 8–12 minutes\n'
+                        '(Static for Demo 1 — Gemini later)',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: Color(0xFF2F6B4F),
@@ -69,8 +74,11 @@ class CustomerBoardScreen extends ConsumerWidget {
                 ],
               ),
             ),
+
+            // Preparing and Ready Sections
             Expanded(
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(
                     child: _StatusColumn(
@@ -87,7 +95,6 @@ class CustomerBoardScreen extends ConsumerWidget {
                       headerColor: const Color(0xFF2F6B4F),
                       numbers: ready,
                       numberColor: const Color(0xFF81C784),
-                      boxed: true,
                     ),
                   ),
                 ],
@@ -107,7 +114,6 @@ class _StatusColumn extends StatelessWidget {
     required this.numbers,
     required this.numberColor,
     this.subtitle,
-    this.boxed = false,
   });
 
   final String title;
@@ -115,42 +121,53 @@ class _StatusColumn extends StatelessWidget {
   final Color headerColor;
   final List<String> numbers;
   final Color numberColor;
-  final bool boxed;
-  
+
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Container(
+        // Equal header width and height
+        SizedBox(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-          color: headerColor,
-          child: Column(
-            children: [
-              if (subtitle != null)
+          height: 90,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+            color: headerColor,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
                 Text(
-                  subtitle!,
+                  title,
+                  textAlign: TextAlign.center,
                   style: const TextStyle(
-                    color: Colors.white70,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
+                const SizedBox(height: 4),
+                if (subtitle != null)
+                  Text(
+                    subtitle!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  )
+                else
+                  const SizedBox(height: 12),
+              ],
+            ),
           ),
         ),
+
+        // Table-style queue number grid
         Expanded(
           child: Container(
             color: Colors.black,
+            padding: const EdgeInsets.all(12),
             child: numbers.isEmpty
                 ? Center(
                     child: Text(
@@ -161,38 +178,35 @@ class _StatusColumn extends StatelessWidget {
                       ),
                     ),
                   )
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(vertical: 24),
+                : GridView.builder(
                     itemCount: numbers.length,
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 10,
+                          mainAxisSpacing: 10,
+                          childAspectRatio: 1.8,
+                        ),
                     itemBuilder: (context, index) {
-                      final n = numbers[index];
-                      final text = Text(
-                        n,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: numberColor,
-                          fontSize: 56,
-                          fontWeight: FontWeight.bold,
-                          height: 1.1,
-                        ),
-                      );
-                      if (!boxed) {
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          child: text,
-                        );
-                      }
+                      final number = numbers[index];
+
                       return Container(
-                        margin: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 10,
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        alignment: Alignment.center,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: numberColor, width: 2),
                         ),
-                        child: text,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            number,
+                            style: TextStyle(
+                              color: numberColor,
+                              fontSize: 38,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
                       );
                     },
                   ),
