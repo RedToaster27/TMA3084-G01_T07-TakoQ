@@ -4,6 +4,7 @@ import '../screens/customer_board_screen.dart';
 import '../screens/kitchen_screen.dart';
 import '../screens/new_order_screen.dart';
 import '../theme/takoq_theme.dart';
+import '../screens/search_screen.dart';
 
 class TakoQAppShell extends StatefulWidget {
   const TakoQAppShell({super.key, this.initialIndex = 0});
@@ -34,7 +35,7 @@ class _TakoQAppShellState extends State<TakoQAppShell> {
     return <Widget>[
       const NewOrderScreen(),
       const KitchenScreen(),
-      const _SearchPlaceholderScreen(),
+      const SearchScreen(),
       const CustomerBoardScreen(),
     ];
   }
@@ -220,24 +221,6 @@ class _RightChromeBadge extends StatelessWidget {
           ],
         ),
       ],
-    );
-  }
-}
-
-class _SearchPlaceholderScreen extends StatelessWidget {
-  const _SearchPlaceholderScreen();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Center(
-      child: Text(
-        'Find a customer — Search (Placeholder)',
-        style: TextStyle(
-          color: TakoQColors.textSecondary,
-          fontSize: 16,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
     );
   }
 }
