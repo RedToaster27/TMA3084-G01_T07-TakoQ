@@ -151,95 +151,178 @@ class _SearchScreenState extends State<SearchScreen> {
               }
 
               return Column(
-                children: filteredOrders.map((doc) {
-                  final data = doc.data();
-
-                  final name =
-                      data['customerName'] as String? ?? 'Walk-In customer';
-                  final queueNumber = data['queueNumber'];
-                  final orderStatus = (data['status'] as String? ?? 'PREPARING')
-                      .toUpperCase();
-                  final items = (data['items'] as List<dynamic>?) ?? [];
-
-                  final queueText = queueNumber?.toString() ?? '';
-                  final formattedQueue = '#${queueText.padLeft(3, '0')}';
-                  final isReady = orderStatus == 'READY';
-
-                  return Card(
-                    color: TakoQColors.surfaceWhite,
-                    margin: const EdgeInsets.only(bottom: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(TakoQRadii.card),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    ' ${filteredOrders.length} RESULTS FOUND',
+                    style: const TextStyle(
+                      color: TakoQColors.textSecondary,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 1,
                     ),
-                    child: ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: TakoQColors.bannerMint,
-                        child: Text(
-                          name.isNotEmpty ? name[0].toUpperCase() : '?',
-                          style: const TextStyle(
-                            color: TakoQColors.primaryGreen,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      title: Text(
-                        name,
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      subtitle: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SizedBox(height: 4),
-                          ...items.map((item) {
-                            final itemData = item as Map<String, dynamic>;
-                            final itemName =
-                                itemData['name'] as String? ?? 'Unknown item.';
-                            final quantity = itemData['qty'] ?? 1;
+                  ),
+                  const SizedBox(height: 12),
+                  ...filteredOrders.map((doc) {
+                    final data = doc.data();
+                    final name =
+                        data['customerName'] as String? ?? 'Walk-In customer';
+                    final queueNumber = data['queueNumber'];
+                    final orderStatus =
+                        (data['status'] as String? ?? 'PREPARING')
+                            .toUpperCase();
 
-                            return Text(
-                              '$quantity x $itemName',
-                              style: const TextStyle(
-                                color: TakoQColors.textSecondary,
-                                fontSize: 13,
-                              ),
-                            );
-                          }),
-                          Text(
-                            'QUEUE NO. $formattedQueue',
-                            style: const TextStyle(
-                              color: TakoQColors.textSecondary,
-                              fontSize: 13,
+                    final items = (data['items'] as List<dynamic>?) ?? [];
+
+                    final queueText = queueNumber?.toString() ?? '';
+                    final formattedQueue = '#${queueText.padLeft(3, '0')}';
+                    final isReady = orderStatus == 'READY';
+
+                    return Card(
+                      color: TakoQColors.surfaceWhite,
+                      margin: const EdgeInsets.only(bottom: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(TakoQRadii.card),
+                      ),
+                      child: ListTile(
+                        leading: Container(
+                          width: 46,
+                          height: 46,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: TakoQColors.bannerMint,
+                            borderRadius: BorderRadius.circular(
+                              TakoQRadii.button,
                             ),
                           ),
-                        ],
-                      ),
-                      trailing: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isReady
-                              ? TakoQColors.bannerMint
-                              : TakoQColors.accentOrange.withValues(
-                                  alpha: 0.12,
-                                ),
-                          borderRadius: BorderRadius.circular(TakoQRadii.pill),
-                        ),
-                        child: Text(
-                          orderStatus,
-                          style: TextStyle(
-                            color: isReady
-                                ? TakoQColors.ready
-                                : TakoQColors.preparing,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
+                          child: Text(
+                            name.isNotEmpty ? name[0].toUpperCase() : '?',
+                            style: const TextStyle(
+                              color: TakoQColors.primaryGreen,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 18,
+                            ),
                           ),
                         ),
+                        title: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'CUSTOMER',
+                              style: TextStyle(
+                                color: TakoQColors.textSecondary,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 1,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              name,
+                              style: const TextStyle(
+                                color: TakoQColors.textPrimary,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SizedBox(height: 4),
+                            ...items.map((item) {
+                              final itemData = item as Map<String, dynamic>;
+                              final itemName =
+                                  itemData['name'] as String? ??
+                                  'Unknown item.';
+                              final quantity = itemData['qty'] ?? 1;
+
+                              return Text(
+                                '$quantity x $itemName',
+                                style: const TextStyle(
+                                  color: TakoQColors.textSecondary,
+                                  fontSize: 13,
+                                ),
+                              );
+                            }),
+                          ],
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'QUEUE NO.',
+                                  style: TextStyle(
+                                    color: TakoQColors.textSecondary,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  formattedQueue,
+                                  style: const TextStyle(
+                                    color: TakoQColors.accentOrange,
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(width: 24),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isReady
+                                    ? TakoQColors.bannerMint
+                                    : TakoQColors.accentOrange.withValues(
+                                        alpha: 0.12,
+                                      ),
+                                borderRadius: BorderRadius.circular(
+                                  TakoQRadii.pill,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 7,
+                                    height: 7,
+                                    decoration: BoxDecoration(
+                                      color: isReady
+                                          ? TakoQColors.ready
+                                          : TakoQColors.preparing,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    orderStatus,
+                                    style: TextStyle(
+                                      color: isReady
+                                          ? TakoQColors.ready
+                                          : TakoQColors.preparing,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  );
-                }).toList(),
+                    );
+                  }),
+                ],
               );
             },
           ),
