@@ -1,13 +1,82 @@
+import '../services/gemini_wait_time_service.dart';
+import '../widgets/ai_wait_time_banner.dart';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
-class CustomerBoardScreen extends StatelessWidget {
+class CustomerBoardScreen extends StatefulWidget {
   const CustomerBoardScreen({super.key});
+
+  @override
+  State<CustomerBoardScreen> createState() => _CustomerBoardScreenState();
+}
+
+class _CustomerBoardScreenState extends State<CustomerBoardScreen> {
+  final GeminiWaitTimeService _geminiService = GeminiWaitTimeService();
+
+  WaitTimeEstimate _waitTimeEstimate = GeminiWaitTimeService.fallback;
+  bool _isEstimating = false;
+  String? _lastQueueSignature;
 
   Future<void> _markCollected(String orderId) async {
     await FirebaseFirestore.instance.collection('orders').doc(orderId).update({
       'status': 'COLLECTED',
       'collectedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> _updateQueueEstimate(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) async {
+    final signature = docs
+        .map((doc) => '${doc.id}:${doc.data()['items']}')
+        .join('|');
+
+    if (_lastQueueSignature == signature || _isEstimating) {
+      return;
+    }
+
+    _lastQueueSignature = signature;
+
+    if (docs.isEmpty) {
+      if (!mounted) return;
+
+      setState(() {
+        _waitTimeEstimate = GeminiWaitTimeService.fallback;
+        _isEstimating = false;
+      });
+      return;
+    }
+
+    int totalItems = 0;
+
+    for (final doc in docs) {
+      final items = doc.data()['items'];
+
+      if (items is List) {
+        for (final item in items) {
+          if (item is Map) {
+            final quantity = item['qty'] ?? item['quantity'] ?? 1;
+            totalItems += quantity is num
+                ? quantity.toInt()
+                : int.tryParse('$quantity') ?? 1;
+          }
+        }
+      }
+    }
+
+    setState(() => _isEstimating = true);
+
+    final estimate = await _geminiService.estimateQueue(
+      ordersInQueue: docs.length,
+      totalItems: totalItems,
+    );
+
+    if (!mounted) return;
+
+    setState(() {
+      _waitTimeEstimate = estimate;
+      _isEstimating = false;
     });
   }
 
@@ -38,8 +107,10 @@ class CustomerBoardScreen extends StatelessWidget {
               return const Center(child: CircularProgressIndicator());
             }
 
-            final documents = [...(snapshot.data?.docs ?? [])];
-
+            final List<QueryDocumentSnapshot<Map<String, dynamic>>> documents =
+                List<QueryDocumentSnapshot<Map<String, dynamic>>>.from(
+                  snapshot.data?.docs ?? [],
+                );
             // Sort orders by queue number.
             documents.sort((a, b) {
               final aNumber = (a.data()['queueNumber'] as num?)?.toInt() ?? 0;
@@ -58,6 +129,14 @@ class CustomerBoardScreen extends StatelessWidget {
                   return number.toString().padLeft(3, '0');
                 })
                 .toList();
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              _updateQueueEstimate(
+                documents
+                    .where((doc) => doc.data()['status'] == 'PREPARING')
+                    .toList(),
+              );
+            });
 
             // READY orders, retaining their Firestore document IDs.
             final ready = documents
@@ -90,25 +169,9 @@ class CustomerBoardScreen extends StatelessWidget {
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFE8F5E9),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: const Text(
-                            'AI SMART QUEUE ESTIMATE · Approx. 8–12 minutes\n'
-                            '(Static for Demo 1 — Gemini later)',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: Color(0xFF2F6B4F),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
+                        child: AiWaitTimeBanner(
+                          estimate: _waitTimeEstimate,
+                          isLoading: _isEstimating,
                         ),
                       ),
                       const SizedBox(width: 12),

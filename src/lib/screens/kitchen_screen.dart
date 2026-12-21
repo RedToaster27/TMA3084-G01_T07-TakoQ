@@ -1,9 +1,12 @@
+import '../services/gemini_wait_time_service.dart';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../services/firestore_order_service.dart';
 import '../theme/takoq_theme.dart';
 import '../utils/queue_formatter.dart';
+import '../widgets/ai_wait_time_banner.dart';
 
 class KitchenScreen extends StatefulWidget {
   const KitchenScreen({super.key});
@@ -14,7 +17,13 @@ class KitchenScreen extends StatefulWidget {
 
 class _KitchenScreenState extends State<KitchenScreen> {
   final FirestoreOrderService _orderService = FirestoreOrderService();
+  final GeminiWaitTimeService _geminiService = GeminiWaitTimeService();
+
   final Set<String> _markingIds = <String>{};
+
+  WaitTimeEstimate _waitTimeEstimate = GeminiWaitTimeService.fallback;
+  bool _isEstimating = false;
+  int? _lastEstimatedQueueSize;
 
   Future<void> _onMarkReady(String orderId) async {
     if (_markingIds.contains(orderId)) return;
@@ -22,9 +31,8 @@ class _KitchenScreenState extends State<KitchenScreen> {
     try {
       await _orderService.markReady(orderId);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Order marked as READY')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Order marked as READY')));
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -64,6 +72,68 @@ class _KitchenScreenState extends State<KitchenScreen> {
     return 'ELAPSED ${minutes}m ${rem.toString().padLeft(2, '0')}s';
   }
 
+  Future<void> _updateQueueEstimate(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) async {
+    if (docs.isEmpty) {
+      if (_lastEstimatedQueueSize == 0 && !_isEstimating) {
+        return;
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        _waitTimeEstimate = GeminiWaitTimeService.fallback;
+        _isEstimating = false;
+        _lastEstimatedQueueSize = 0;
+      });
+      return;
+    }
+
+    if (_lastEstimatedQueueSize == docs.length || _isEstimating) {
+      return;
+    }
+
+    _lastEstimatedQueueSize = docs.length;
+    setState(() => _isEstimating = true);
+
+    int totalItems = 0;
+
+    for (final doc in docs) {
+      final items = doc.data()['items'];
+
+      if (items is List) {
+        for (final item in items) {
+          if (item is Map) {
+            final quantity = item['qty'] ?? item['quantity'] ?? 1;
+            totalItems += (quantity as num).toInt();
+          }
+        }
+      }
+    }
+
+    try {
+      final estimate = await _geminiService.estimateQueue(
+        ordersInQueue: docs.length,
+        totalItems: totalItems,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _waitTimeEstimate = estimate;
+        _isEstimating = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() {
+        _waitTimeEstimate = GeminiWaitTimeService.fallback;
+        _isEstimating = false;
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -83,12 +153,19 @@ class _KitchenScreenState extends State<KitchenScreen> {
             !snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
+        final List<QueryDocumentSnapshot<Map<String, dynamic>>> docs =
+            snapshot.data?.docs.toList() ??
+            <QueryDocumentSnapshot<Map<String, dynamic>>>[];
 
-        final docs = [...(snapshot.data?.docs ?? [])];
         docs.sort((a, b) {
           final aNo = (a.data()['queueNumber'] as num?)?.toInt() ?? 0;
           final bNo = (b.data()['queueNumber'] as num?)?.toInt() ?? 0;
           return aNo.compareTo(bNo);
+        });
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            _updateQueueEstimate(docs);
+          }
         });
 
         return ListView(
@@ -118,8 +195,10 @@ class _KitchenScreenState extends State<KitchenScreen> {
                   ),
                 ),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: TakoQColors.accentOrange.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(TakoQRadii.pill),
@@ -138,41 +217,13 @@ class _KitchenScreenState extends State<KitchenScreen> {
             const SizedBox(height: 8),
             const Text(
               'Track preparation and move completed orders to pickup.',
-              style: TextStyle(
-                color: TakoQColors.textSecondary,
-                fontSize: 14,
-              ),
+              style: TextStyle(color: TakoQColors.textSecondary, fontSize: 14),
             ),
             const SizedBox(height: 16),
 
-            // AI banner placeholder — swap for Ryea's shared widget later
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: TakoQColors.bannerMint,
-                borderRadius: BorderRadius.circular(TakoQRadii.card),
-              ),
-              child: const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'AI Smart Queue Estimate',
-                    style: TextStyle(
-                      color: TakoQColors.primaryGreen,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  SizedBox(height: 4),
-                  Text(
-                    'Current queue updates live. Approx. 8–12 minutes when AI is offline.',
-                    style: TextStyle(
-                      color: TakoQColors.textSecondary,
-                      fontSize: 13,
-                    ),
-                  ),
-                ],
-              ),
+            AiWaitTimeBanner(
+              estimate: _waitTimeEstimate,
+              isLoading: _isEstimating,
             ),
             const SizedBox(height: 20),
 
@@ -193,10 +244,12 @@ class _KitchenScreenState extends State<KitchenScreen> {
                     (doc.data()['queueNumber'] as num?)?.toInt() ?? 0,
                   ),
                   customerName:
-                      (doc.data()['customerName'] as String?)?.trim().isNotEmpty ==
-                              true
-                          ? (doc.data()['customerName'] as String)
-                          : 'Walk-in',
+                      (doc.data()['customerName'] as String?)
+                              ?.trim()
+                              .isNotEmpty ==
+                          true
+                      ? (doc.data()['customerName'] as String)
+                      : 'Walk-in',
                   itemsLabel: _itemsLabel(doc.data()['items']),
                   elapsedLabel: _elapsedLabel(doc.data()['createdAt']),
                   isMarking: _markingIds.contains(doc.id),
