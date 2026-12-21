@@ -1,106 +1,160 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../models/order.dart';
-import '../providers/order_provider.dart';
-
-class CustomerBoardScreen extends ConsumerWidget {
+class CustomerBoardScreen extends StatelessWidget {
   const CustomerBoardScreen({super.key});
 
+  Future<void> _markCollected(String orderId) async {
+    await FirebaseFirestore.instance.collection('orders').doc(orderId).update({
+      'status': 'COLLECTED',
+      'collectedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final orders = ref.watch(orderListProvider);
-
-    final preparing = orders
-        .where((o) => o.status == OrderStatus.preparing)
-        .map((o) => o.queueNumber)
-        .toList();
-
-    final ready = orders
-        .where((o) => o.status == OrderStatus.readyForPickup)
-        .map((o) => o.queueNumber)
-        .toList();
+  Widget build(BuildContext context) {
+    final ordersStream = FirebaseFirestore.instance
+        .collection('orders')
+        .where('status', whereIn: ['PREPARING', 'READY'])
+        .snapshots();
 
     return Scaffold(
       backgroundColor: const Color(0xFF1A1A1A),
       body: SafeArea(
-        child: Column(
-          children: [
-            // TakoQ Header and AI Estimate
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: Row(
-                children: [
-                  const Text(
-                    'TakoQ',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE8F5E9),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Text(
-                        'AI SMART QUEUE ESTIMATE · Approx. 8–12 minutes\n'
-                        '(Static for Demo 1 — Gemini later)',
-                        textAlign: TextAlign.center,
+        child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: ordersStream,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return const Center(
+                child: Text(
+                  'Unable to load orders. Please check your connection.',
+                  style: TextStyle(color: Colors.white),
+                ),
+              );
+            }
+
+            if (snapshot.connectionState == ConnectionState.waiting &&
+                !snapshot.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+
+            final documents = [...(snapshot.data?.docs ?? [])];
+
+            // Sort orders by queue number.
+            documents.sort((a, b) {
+              final aNumber = (a.data()['queueNumber'] as num?)?.toInt() ?? 0;
+              final bNumber = (b.data()['queueNumber'] as num?)?.toInt() ?? 0;
+
+              return aNumber.compareTo(bNumber);
+            });
+
+            // PREPARING queue numbers.
+            final preparing = documents
+                .where((doc) => doc.data()['status'] == 'PREPARING')
+                .map((doc) {
+                  final number =
+                      (doc.data()['queueNumber'] as num?)?.toInt() ?? 0;
+
+                  return number.toString().padLeft(3, '0');
+                })
+                .toList();
+
+            // READY orders, retaining their Firestore document IDs.
+            final ready = documents
+                .where((doc) => doc.data()['status'] == 'READY')
+                .map((doc) {
+                  final number =
+                      (doc.data()['queueNumber'] as num?)?.toInt() ?? 0;
+
+                  return {
+                    'id': doc.id,
+                    'number': number.toString().padLeft(3, '0'),
+                  };
+                })
+                .toList();
+
+            return Column(
+              children: [
+                // TakoQ Header and AI Estimate
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  child: Row(
+                    children: [
+                      const Text(
+                        'TakoQ',
                         style: TextStyle(
-                          color: Color(0xFF2F6B4F),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
-                    ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE8F5E9),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: const Text(
+                            'AI SMART QUEUE ESTIMATE · Approx. 8–12 minutes\n'
+                            '(Static for Demo 1 — Gemini later)',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Color(0xFF2F6B4F),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        'NOW SERVING',
+                        style: TextStyle(
+                          color: Colors.grey.shade400,
+                          fontSize: 11,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 12),
-                  Text(
-                    'NOW SERVING',
-                    style: TextStyle(
-                      color: Colors.grey.shade400,
-                      fontSize: 11,
-                      letterSpacing: 1,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+                ),
 
-            // Preparing and Ready Sections
-            Expanded(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: _StatusColumn(
-                      title: 'PREPARING',
-                      headerColor: const Color(0xFFE87524),
-                      numbers: preparing,
-                      numberColor: const Color(0xFFE87524),
-                    ),
+                // Preparing and Ready Sections
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: _StatusColumn(
+                          title: 'PREPARING',
+                          headerColor: const Color(0xFFE87524),
+                          numbers: preparing,
+                          numberColor: const Color(0xFFE87524),
+                        ),
+                      ),
+                      Expanded(
+                        child: _StatusColumn(
+                          title: 'READY FOR PICKUP',
+                          subtitle: 'PLEASE COLLECT AT COUNTER',
+                          numbers: ready,
+                          numberColor: const Color(0xFF81C784),
+                          headerColor: const Color(0xFF2F6B4F),
+                          onDoubleTap: (orderId) async {
+                            await _markCollected(orderId);
+                          },
+                        ),
+                      ),
+                    ],
                   ),
-                  Expanded(
-                    child: _StatusColumn(
-                      title: 'READY FOR PICKUP',
-                      subtitle: 'PLEASE COLLECT AT COUNTER',
-                      headerColor: const Color(0xFF2F6B4F),
-                      numbers: ready,
-                      numberColor: const Color(0xFF81C784),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -114,13 +168,15 @@ class _StatusColumn extends StatelessWidget {
     required this.numbers,
     required this.numberColor,
     this.subtitle,
+    this.onDoubleTap,
   });
 
   final String title;
   final String? subtitle;
   final Color headerColor;
-  final List<String> numbers;
+  final List<dynamic> numbers;
   final Color numberColor;
+  final Future<void> Function(String orderId)? onDoubleTap;
 
   @override
   Widget build(BuildContext context) {
@@ -188,9 +244,17 @@ class _StatusColumn extends StatelessWidget {
                           childAspectRatio: 1.8,
                         ),
                     itemBuilder: (context, index) {
-                      final number = numbers[index];
+                      final item = numbers[index];
 
-                      return Container(
+                      final isReady = item is Map<String, dynamic>;
+
+                      final number = isReady
+                          ? item['number'] as String
+                          : item as String;
+
+                      final orderId = isReady ? item['id'] as String : null;
+
+                      final queueCard = Container(
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(12),
@@ -208,6 +272,30 @@ class _StatusColumn extends StatelessWidget {
                           ),
                         ),
                       );
+
+                      // Only READY numbers can be double-clicked.
+                      if (isReady && onDoubleTap != null) {
+                        return GestureDetector(
+                          onDoubleTap: () async {
+                            try {
+                              await onDoubleTap!(orderId!);
+                            } catch (error) {
+                              if (!context.mounted) return;
+
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Unable to confirm collection. Please try again.',
+                                  ),
+                                ),
+                              );
+                            }
+                          },
+                          child: queueCard,
+                        );
+                      }
+
+                      return queueCard;
                     },
                   ),
           ),
