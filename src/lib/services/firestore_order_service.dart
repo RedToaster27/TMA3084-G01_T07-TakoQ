@@ -39,4 +39,20 @@ class FirestoreOrderService {
       return nextQueueNumber;
     });
   }
+
+  /// Live preparing orders for Kitchen.
+  Stream<QuerySnapshot<Map<String, dynamic>>> watchPreparingOrders() {
+    return _firestore
+        .collection('orders')
+        .where('status', isEqualTo: 'PREPARING')
+        .snapshots();
+  }
+
+  /// Kitchen action: PREPARING to READY.
+  Future<void> markReady(String orderId) async {
+    await _firestore.collection('orders').doc(orderId).update({
+      'status': 'READY',
+      'readyAt': FieldValue.serverTimestamp(),
+    });
+  }
 }
