@@ -1,8 +1,8 @@
-import '../services/gemini_wait_time_service.dart';
-import '../widgets/ai_wait_time_banner.dart';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+
+import '../services/gemini_wait_time_service.dart';
+import '../widgets/ai_wait_time_banner.dart';
 
 class CustomerBoardScreen extends StatefulWidget {
   const CustomerBoardScreen({super.key});
@@ -17,13 +17,6 @@ class _CustomerBoardScreenState extends State<CustomerBoardScreen> {
   WaitTimeEstimate _waitTimeEstimate = GeminiWaitTimeService.fallback;
   bool _isEstimating = false;
   String? _lastQueueSignature;
-
-  Future<void> _markCollected(String orderId) async {
-    await FirebaseFirestore.instance.collection('orders').doc(orderId).update({
-      'status': 'COLLECTED',
-      'collectedAt': FieldValue.serverTimestamp(),
-    });
-  }
 
   Future<void> _updateQueueEstimate(
     List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
@@ -67,17 +60,26 @@ class _CustomerBoardScreenState extends State<CustomerBoardScreen> {
 
     setState(() => _isEstimating = true);
 
-    final estimate = await _geminiService.estimateQueue(
-      ordersInQueue: docs.length,
-      totalItems: totalItems,
-    );
+    try {
+      final estimate = await _geminiService.estimateQueue(
+        ordersInQueue: docs.length,
+        totalItems: totalItems,
+      );
 
-    if (!mounted) return;
+      if (!mounted) return;
 
-    setState(() {
-      _waitTimeEstimate = estimate;
-      _isEstimating = false;
-    });
+      setState(() {
+        _waitTimeEstimate = estimate;
+        _isEstimating = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() {
+        _waitTimeEstimate = GeminiWaitTimeService.fallback;
+        _isEstimating = false;
+      });
+    }
   }
 
   @override
@@ -107,28 +109,25 @@ class _CustomerBoardScreenState extends State<CustomerBoardScreen> {
               return const Center(child: CircularProgressIndicator());
             }
 
-            final List<QueryDocumentSnapshot<Map<String, dynamic>>> documents =
+            final documents =
                 List<QueryDocumentSnapshot<Map<String, dynamic>>>.from(
-                  snapshot.data?.docs ?? [],
-                );
-            // Sort orders by queue number.
+              snapshot.data?.docs ?? [],
+            );
+
             documents.sort((a, b) {
               final aNumber = (a.data()['queueNumber'] as num?)?.toInt() ?? 0;
               final bNumber = (b.data()['queueNumber'] as num?)?.toInt() ?? 0;
-
               return aNumber.compareTo(bNumber);
             });
 
-            // PREPARING queue numbers.
             final preparing = documents
                 .where((doc) => doc.data()['status'] == 'PREPARING')
                 .map((doc) {
-                  final number =
-                      (doc.data()['queueNumber'] as num?)?.toInt() ?? 0;
+              final number =
+                  (doc.data()['queueNumber'] as num?)?.toInt() ?? 0;
+              return number.toString().padLeft(3, '0');
+            }).toList();
 
-                  return number.toString().padLeft(3, '0');
-                })
-                .toList();
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (!mounted) return;
               _updateQueueEstimate(
@@ -138,23 +137,16 @@ class _CustomerBoardScreenState extends State<CustomerBoardScreen> {
               );
             });
 
-            // READY orders, retaining their Firestore document IDs.
             final ready = documents
                 .where((doc) => doc.data()['status'] == 'READY')
                 .map((doc) {
-                  final number =
-                      (doc.data()['queueNumber'] as num?)?.toInt() ?? 0;
-
-                  return {
-                    'id': doc.id,
-                    'number': number.toString().padLeft(3, '0'),
-                  };
-                })
-                .toList();
+              final number =
+                  (doc.data()['queueNumber'] as num?)?.toInt() ?? 0;
+              return number.toString().padLeft(3, '0');
+            }).toList();
 
             return Column(
               children: [
-                // TakoQ Header and AI Estimate
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                   child: Row(
@@ -186,8 +178,6 @@ class _CustomerBoardScreenState extends State<CustomerBoardScreen> {
                     ],
                   ),
                 ),
-
-                // Preparing and Ready Sections
                 Expanded(
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -204,12 +194,9 @@ class _CustomerBoardScreenState extends State<CustomerBoardScreen> {
                         child: _StatusColumn(
                           title: 'READY FOR PICKUP',
                           subtitle: 'PLEASE COLLECT AT COUNTER',
+                          headerColor: const Color(0xFF2F6B4F),
                           numbers: ready,
                           numberColor: const Color(0xFF81C784),
-                          headerColor: const Color(0xFF2F6B4F),
-                          onDoubleTap: (orderId) async {
-                            await _markCollected(orderId);
-                          },
                         ),
                       ),
                     ],
@@ -231,21 +218,18 @@ class _StatusColumn extends StatelessWidget {
     required this.numbers,
     required this.numberColor,
     this.subtitle,
-    this.onDoubleTap,
   });
 
   final String title;
   final String? subtitle;
   final Color headerColor;
-  final List<dynamic> numbers;
+  final List<String> numbers;
   final Color numberColor;
-  final Future<void> Function(String orderId)? onDoubleTap;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
-        // Equal header width and height
         SizedBox(
           width: double.infinity,
           height: 90,
@@ -281,8 +265,6 @@ class _StatusColumn extends StatelessWidget {
             ),
           ),
         ),
-
-        // Table-style queue number grid
         Expanded(
           child: Container(
             color: Colors.black,
@@ -301,23 +283,15 @@ class _StatusColumn extends StatelessWidget {
                     itemCount: numbers.length,
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          crossAxisSpacing: 10,
-                          mainAxisSpacing: 10,
-                          childAspectRatio: 1.8,
-                        ),
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 10,
+                      mainAxisSpacing: 10,
+                      childAspectRatio: 1.8,
+                    ),
                     itemBuilder: (context, index) {
-                      final item = numbers[index];
+                      final number = numbers[index];
 
-                      final isReady = item is Map<String, dynamic>;
-
-                      final number = isReady
-                          ? item['number'] as String
-                          : item as String;
-
-                      final orderId = isReady ? item['id'] as String : null;
-
-                      final queueCard = Container(
+                      return Container(
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(12),
@@ -335,30 +309,6 @@ class _StatusColumn extends StatelessWidget {
                           ),
                         ),
                       );
-
-                      // Only READY numbers can be double-clicked.
-                      if (isReady && onDoubleTap != null) {
-                        return GestureDetector(
-                          onDoubleTap: () async {
-                            try {
-                              await onDoubleTap!(orderId!);
-                            } catch (error) {
-                              if (!context.mounted) return;
-
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Unable to confirm collection. Please try again.',
-                                  ),
-                                ),
-                              );
-                            }
-                          },
-                          child: queueCard,
-                        );
-                      }
-
-                      return queueCard;
                     },
                   ),
           ),
