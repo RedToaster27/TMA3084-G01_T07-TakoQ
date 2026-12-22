@@ -4,15 +4,9 @@ import 'package:flutter/material.dart';
 class CustomerBoardScreen extends StatelessWidget {
   const CustomerBoardScreen({super.key});
 
-  Future<void> _markCollected(String orderId) async {
-    await FirebaseFirestore.instance.collection('orders').doc(orderId).update({
-      'status': 'COLLECTED',
-      'collectedAt': FieldValue.serverTimestamp(),
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
+    // Listen directly to Firestore.
     final ordersStream = FirebaseFirestore.instance
         .collection('orders')
         .where('status', whereIn: ['PREPARING', 'READY'])
@@ -59,17 +53,14 @@ class CustomerBoardScreen extends StatelessWidget {
                 })
                 .toList();
 
-            // READY orders, retaining their Firestore document IDs.
+            // READY queue numbers.
             final ready = documents
                 .where((doc) => doc.data()['status'] == 'READY')
                 .map((doc) {
                   final number =
                       (doc.data()['queueNumber'] as num?)?.toInt() ?? 0;
 
-                  return {
-                    'id': doc.id,
-                    'number': number.toString().padLeft(3, '0'),
-                  };
+                  return number.toString().padLeft(3, '0');
                 })
                 .toList();
 
@@ -141,12 +132,9 @@ class CustomerBoardScreen extends StatelessWidget {
                         child: _StatusColumn(
                           title: 'READY FOR PICKUP',
                           subtitle: 'PLEASE COLLECT AT COUNTER',
+                          headerColor: const Color(0xFF2F6B4F),
                           numbers: ready,
                           numberColor: const Color(0xFF81C784),
-                          headerColor: const Color(0xFF2F6B4F),
-                          onDoubleTap: (orderId) async {
-                            await _markCollected(orderId);
-                          },
                         ),
                       ),
                     ],
@@ -168,15 +156,13 @@ class _StatusColumn extends StatelessWidget {
     required this.numbers,
     required this.numberColor,
     this.subtitle,
-    this.onDoubleTap,
   });
 
   final String title;
   final String? subtitle;
   final Color headerColor;
-  final List<dynamic> numbers;
+  final List<String> numbers;
   final Color numberColor;
-  final Future<void> Function(String orderId)? onDoubleTap;
 
   @override
   Widget build(BuildContext context) {
@@ -244,17 +230,9 @@ class _StatusColumn extends StatelessWidget {
                           childAspectRatio: 1.8,
                         ),
                     itemBuilder: (context, index) {
-                      final item = numbers[index];
+                      final number = numbers[index];
 
-                      final isReady = item is Map<String, dynamic>;
-
-                      final number = isReady
-                          ? item['number'] as String
-                          : item as String;
-
-                      final orderId = isReady ? item['id'] as String : null;
-
-                      final queueCard = Container(
+                      return Container(
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(12),
@@ -272,30 +250,6 @@ class _StatusColumn extends StatelessWidget {
                           ),
                         ),
                       );
-
-                      // Only READY numbers can be double-clicked.
-                      if (isReady && onDoubleTap != null) {
-                        return GestureDetector(
-                          onDoubleTap: () async {
-                            try {
-                              await onDoubleTap!(orderId!);
-                            } catch (error) {
-                              if (!context.mounted) return;
-
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Unable to confirm collection. Please try again.',
-                                  ),
-                                ),
-                              );
-                            }
-                          },
-                          child: queueCard,
-                        );
-                      }
-
-                      return queueCard;
                     },
                   ),
           ),
