@@ -1,12 +1,89 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
-class CustomerBoardScreen extends StatelessWidget {
+import '../services/gemini_wait_time_service.dart';
+import '../widgets/ai_wait_time_banner.dart';
+
+class CustomerBoardScreen extends StatefulWidget {
   const CustomerBoardScreen({super.key});
 
   @override
+  State<CustomerBoardScreen> createState() => _CustomerBoardScreenState();
+}
+
+class _CustomerBoardScreenState extends State<CustomerBoardScreen> {
+  final GeminiWaitTimeService _geminiService = GeminiWaitTimeService();
+
+  WaitTimeEstimate _waitTimeEstimate = GeminiWaitTimeService.fallback;
+  bool _isEstimating = false;
+  String? _lastQueueSignature;
+
+  Future<void> _updateQueueEstimate(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) async {
+    final signature = docs
+        .map((doc) => '${doc.id}:${doc.data()['items']}')
+        .join('|');
+
+    if (_lastQueueSignature == signature || _isEstimating) {
+      return;
+    }
+
+    _lastQueueSignature = signature;
+
+    if (docs.isEmpty) {
+      if (!mounted) return;
+
+      setState(() {
+        _waitTimeEstimate = GeminiWaitTimeService.fallback;
+        _isEstimating = false;
+      });
+      return;
+    }
+
+    int totalItems = 0;
+
+    for (final doc in docs) {
+      final items = doc.data()['items'];
+
+      if (items is List) {
+        for (final item in items) {
+          if (item is Map) {
+            final quantity = item['qty'] ?? item['quantity'] ?? 1;
+            totalItems += quantity is num
+                ? quantity.toInt()
+                : int.tryParse('$quantity') ?? 1;
+          }
+        }
+      }
+    }
+
+    setState(() => _isEstimating = true);
+
+    try {
+      final estimate = await _geminiService.estimateQueue(
+        ordersInQueue: docs.length,
+        totalItems: totalItems,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _waitTimeEstimate = estimate;
+        _isEstimating = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() {
+        _waitTimeEstimate = GeminiWaitTimeService.fallback;
+        _isEstimating = false;
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    // Listen directly to Firestore.
     final ordersStream = FirebaseFirestore.instance
         .collection('orders')
         .where('status', whereIn: ['PREPARING', 'READY'])
@@ -32,41 +109,44 @@ class CustomerBoardScreen extends StatelessWidget {
               return const Center(child: CircularProgressIndicator());
             }
 
-            final documents = [...(snapshot.data?.docs ?? [])];
+            final documents =
+                List<QueryDocumentSnapshot<Map<String, dynamic>>>.from(
+              snapshot.data?.docs ?? [],
+            );
 
-            // Sort orders by queue number.
             documents.sort((a, b) {
               final aNumber = (a.data()['queueNumber'] as num?)?.toInt() ?? 0;
               final bNumber = (b.data()['queueNumber'] as num?)?.toInt() ?? 0;
-
               return aNumber.compareTo(bNumber);
             });
 
-            // PREPARING queue numbers.
             final preparing = documents
                 .where((doc) => doc.data()['status'] == 'PREPARING')
                 .map((doc) {
-                  final number =
-                      (doc.data()['queueNumber'] as num?)?.toInt() ?? 0;
+              final number =
+                  (doc.data()['queueNumber'] as num?)?.toInt() ?? 0;
+              return number.toString().padLeft(3, '0');
+            }).toList();
 
-                  return number.toString().padLeft(3, '0');
-                })
-                .toList();
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              _updateQueueEstimate(
+                documents
+                    .where((doc) => doc.data()['status'] == 'PREPARING')
+                    .toList(),
+              );
+            });
 
-            // READY queue numbers.
             final ready = documents
                 .where((doc) => doc.data()['status'] == 'READY')
                 .map((doc) {
-                  final number =
-                      (doc.data()['queueNumber'] as num?)?.toInt() ?? 0;
-
-                  return number.toString().padLeft(3, '0');
-                })
-                .toList();
+              final number =
+                  (doc.data()['queueNumber'] as num?)?.toInt() ?? 0;
+              return number.toString().padLeft(3, '0');
+            }).toList();
 
             return Column(
               children: [
-                // TakoQ Header and AI Estimate
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                   child: Row(
@@ -81,25 +161,9 @@ class CustomerBoardScreen extends StatelessWidget {
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFE8F5E9),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: const Text(
-                            'AI SMART QUEUE ESTIMATE · Approx. 8–12 minutes\n'
-                            '(Static for Demo 1 — Gemini later)',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: Color(0xFF2F6B4F),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
+                        child: AiWaitTimeBanner(
+                          estimate: _waitTimeEstimate,
+                          isLoading: _isEstimating,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -114,8 +178,6 @@ class CustomerBoardScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-
-                // Preparing and Ready Sections
                 Expanded(
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -168,7 +230,6 @@ class _StatusColumn extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        // Equal header width and height
         SizedBox(
           width: double.infinity,
           height: 90,
@@ -204,8 +265,6 @@ class _StatusColumn extends StatelessWidget {
             ),
           ),
         ),
-
-        // Table-style queue number grid
         Expanded(
           child: Container(
             color: Colors.black,
@@ -224,11 +283,11 @@ class _StatusColumn extends StatelessWidget {
                     itemCount: numbers.length,
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          crossAxisSpacing: 10,
-                          mainAxisSpacing: 10,
-                          childAspectRatio: 1.8,
-                        ),
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 10,
+                      mainAxisSpacing: 10,
+                      childAspectRatio: 1.8,
+                    ),
                     itemBuilder: (context, index) {
                       final number = numbers[index];
 
