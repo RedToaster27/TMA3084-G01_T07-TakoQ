@@ -341,6 +341,7 @@ class _KitchenOrderCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(TakoQRadii.button),
                 ),
                 padding: const EdgeInsets.symmetric(vertical: 14),
+                minimumSize: const Size(double.infinity, 48),
               ),
               child: Text(isMarking ? 'UPDATING…' : 'MARK AS READY'),
             ),

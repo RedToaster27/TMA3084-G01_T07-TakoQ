@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 // Owner: Arlyssa (Quality/Process)
 class TakoQColors {
   static const Color primaryGreen = Color(0xFF2F6B4F);
-  static const Color accentOrange = Color(0xFFE87524);
+  static const Color accentOrange = Color(0xFF974C17);
   static const Color scaffoldCream = Color(0xFFF7F4EF);
   static const Color surfaceWhite = Color(0xFFFFFFFF);
   static const Color bannerMint = Color(0xFFE8F5E9);
