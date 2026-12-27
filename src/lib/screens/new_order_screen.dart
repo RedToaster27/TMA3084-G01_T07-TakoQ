@@ -166,24 +166,18 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
           _quantities[key] = 0;
         }
         _customerNameController.clear();
-        _lastCreatedBanner =
-            'Order $formattedNo created • Status: PREPARING';
+        _lastCreatedBanner = 'Order $formattedNo created • Status: PREPARING';
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Order $formattedNo created (PREPARING).'),
-        ),
+        SnackBar(content: Text('Order $formattedNo created (PREPARING).')),
       );
 
       await _refreshWaitTimeEstimate();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Could not create order: $e'),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Could not create order: $e')));
     } finally {
       if (mounted) {
         setState(() => _isSubmitting = false);
@@ -269,9 +263,28 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'New Order',
+                    style: TextStyle(
+                      color: TakoQColors.textPrimary,
+                      fontSize: 32,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Create an order and send it directly to the kitchen.',
+                    style: TextStyle(
+                      color: TakoQColors.textSecondary,
+                      fontSize: 14,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   const _QueuePreviewCard(),
                 ],
               ),
+
               const SizedBox(height: 18),
               Container(
                 padding: const EdgeInsets.all(16),
@@ -377,7 +390,9 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                           ),
                           decoration: BoxDecoration(
                             color: TakoQColors.scaffoldCream,
-                            borderRadius: BorderRadius.circular(TakoQRadii.pill),
+                            borderRadius: BorderRadius.circular(
+                              TakoQRadii.pill,
+                            ),
                           ),
                           child: const Text(
                             'OPTIONAL',
@@ -446,7 +461,9 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                           ),
                           decoration: BoxDecoration(
                             color: TakoQColors.bannerMint,
-                            borderRadius: BorderRadius.circular(TakoQRadii.pill),
+                            borderRadius: BorderRadius.circular(
+                              TakoQRadii.pill,
+                            ),
                           ),
                           child: Text(
                             '$_totalItems items selected',
@@ -615,7 +632,7 @@ class _QueuePreviewCard extends StatelessWidget {
         .snapshots();
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: TakoQColors.surfaceWhite,
         borderRadius: BorderRadius.circular(TakoQRadii.card),
@@ -626,7 +643,7 @@ class _QueuePreviewCard extends StatelessWidget {
           final current = snapshot.data?.data()?['current'] as int? ?? 0;
           final nextNo = formatQueueNo(current + 1);
 
-          return Row(
+          return Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               const Column(
@@ -648,7 +665,7 @@ class _QueuePreviewCard extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(width: 12),
+              const SizedBox(height: 4),
               Text(
                 nextNo,
                 style: const TextStyle(
@@ -801,6 +818,3 @@ class _MenuCardTile extends StatelessWidget {
     );
   }
 }
-
-
-
