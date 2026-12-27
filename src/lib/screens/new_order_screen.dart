@@ -270,9 +270,28 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'New Order',
+                    style: TextStyle(
+                      color: TakoQColors.textPrimary,
+                      fontSize: 32,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Create an order and send it directly to the kitchen.',
+                    style: TextStyle(
+                      color: TakoQColors.textSecondary,
+                      fontSize: 14,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   const _QueuePreviewCard(),
                 ],
               ),
+
               const SizedBox(height: 18),
               AiWaitTimeBanner(
                 estimate: _waitEstimate,
@@ -548,7 +567,7 @@ class _QueuePreviewCard extends StatelessWidget {
         .snapshots();
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: TakoQColors.surfaceWhite,
         borderRadius: BorderRadius.circular(TakoQRadii.card),
@@ -559,7 +578,7 @@ class _QueuePreviewCard extends StatelessWidget {
           final current = snapshot.data?.data()?['current'] as int? ?? 0;
           final nextNo = formatQueueNo(current + 1);
 
-          return Row(
+          return Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               const Column(
@@ -581,7 +600,7 @@ class _QueuePreviewCard extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(width: 12),
+              const SizedBox(height: 4),
               Text(
                 nextNo,
                 style: const TextStyle(
