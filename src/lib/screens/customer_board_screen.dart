@@ -1,99 +1,210 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../models/order.dart';
-import '../providers/order_provider.dart';
 
-class CustomerBoardScreen extends ConsumerWidget {
+import '../services/gemini_wait_time_service.dart';
+import '../widgets/ai_wait_time_banner.dart';
+
+class CustomerBoardScreen extends StatefulWidget {
   const CustomerBoardScreen({super.key});
-  
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final orders = ref.watch(orderListProvider);
-    final preparing = orders
-        .where((o) => o.status == OrderStatus.preparing)
-        .map((o) => o.queueNumber)
-        .toList();
-    final ready = orders
-        .where((o) => o.status == OrderStatus.readyForPickup)
-        .map((o) => o.queueNumber)
-        .toList();
+  State<CustomerBoardScreen> createState() => _CustomerBoardScreenState();
+}
+
+class _CustomerBoardScreenState extends State<CustomerBoardScreen> {
+  final GeminiWaitTimeService _geminiService = GeminiWaitTimeService();
+
+  WaitTimeEstimate _waitTimeEstimate = GeminiWaitTimeService.fallback;
+  bool _isEstimating = false;
+  String? _lastQueueSignature;
+
+  Future<void> _updateQueueEstimate(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) async {
+    final signature = docs
+        .map((doc) => '${doc.id}:${doc.data()['items']}')
+        .join('|');
+
+    if (_lastQueueSignature == signature || _isEstimating) {
+      return;
+    }
+
+    _lastQueueSignature = signature;
+
+    if (docs.isEmpty) {
+      if (!mounted) return;
+
+      setState(() {
+        _waitTimeEstimate = GeminiWaitTimeService.fallback;
+        _isEstimating = false;
+      });
+      return;
+    }
+
+    int totalItems = 0;
+
+    for (final doc in docs) {
+      final items = doc.data()['items'];
+
+      if (items is List) {
+        for (final item in items) {
+          if (item is Map) {
+            final quantity = item['qty'] ?? item['quantity'] ?? 1;
+            totalItems += quantity is num
+                ? quantity.toInt()
+                : int.tryParse('$quantity') ?? 1;
+          }
+        }
+      }
+    }
+
+    setState(() => _isEstimating = true);
+
+    try {
+      final estimate = await _geminiService.estimateQueue(
+        ordersInQueue: docs.length,
+        totalItems: totalItems,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _waitTimeEstimate = estimate;
+        _isEstimating = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() {
+        _waitTimeEstimate = GeminiWaitTimeService.fallback;
+        _isEstimating = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ordersStream = FirebaseFirestore.instance
+        .collection('orders')
+        .where('status', whereIn: ['PREPARING', 'READY'])
+        .snapshots();
 
     return Scaffold(
       backgroundColor: const Color(0xFF1A1A1A),
       body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: Row(
-                children: [
-                  const Text(
-                    'TakoQ',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE8F5E9),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Text(
-                        'AI SMART QUEUE ESTIMATE  ·  Approx. 8–12 minutes\n(Static for Demo 1 — Gemini later)',
-                        textAlign: TextAlign.center,
+        child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: ordersStream,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return const Center(
+                child: Text(
+                  'Unable to load orders. Please check your connection.',
+                  style: TextStyle(color: Colors.white),
+                ),
+              );
+            }
+
+            if (snapshot.connectionState == ConnectionState.waiting &&
+                !snapshot.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+
+            final documents =
+                List<QueryDocumentSnapshot<Map<String, dynamic>>>.from(
+              snapshot.data?.docs ?? [],
+            );
+
+            documents.sort((a, b) {
+              final aNumber = (a.data()['queueNumber'] as num?)?.toInt() ?? 0;
+              final bNumber = (b.data()['queueNumber'] as num?)?.toInt() ?? 0;
+              return aNumber.compareTo(bNumber);
+            });
+
+            final preparing = documents
+                .where((doc) => doc.data()['status'] == 'PREPARING')
+                .map((doc) {
+              final number =
+                  (doc.data()['queueNumber'] as num?)?.toInt() ?? 0;
+              return number.toString().padLeft(3, '0');
+            }).toList();
+
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              _updateQueueEstimate(
+                documents
+                    .where((doc) => doc.data()['status'] == 'PREPARING')
+                    .toList(),
+              );
+            });
+
+            final ready = documents
+                .where((doc) => doc.data()['status'] == 'READY')
+                .map((doc) {
+              final number =
+                  (doc.data()['queueNumber'] as num?)?.toInt() ?? 0;
+              return number.toString().padLeft(3, '0');
+            }).toList();
+
+            return Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  child: Row(
+                    children: [
+                      const Text(
+                        'TakoQ',
                         style: TextStyle(
-                          color: Color(0xFF2F6B4F),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
-                    ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: AiWaitTimeBanner(
+                          estimate: _waitTimeEstimate,
+                          isLoading: _isEstimating,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        'NOW SERVING',
+                        style: TextStyle(
+                          color: Colors.grey.shade400,
+                          fontSize: 11,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 12),
-                  Text(
-                    'NOW SERVING',
-                    style: TextStyle(
-                      color: Colors.grey.shade400,
-                      fontSize: 11,
-                      letterSpacing: 1,
-                    ),
+                ),
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: _StatusColumn(
+                          title: 'PREPARING',
+                          headerColor: const Color(0xFFE87524),
+                          numbers: preparing,
+                          numberColor: const Color(0xFFE87524),
+                        ),
+                      ),
+                      Expanded(
+                        child: _StatusColumn(
+                          title: 'READY FOR PICKUP',
+                          subtitle: 'PLEASE COLLECT AT COUNTER',
+                          headerColor: const Color(0xFF2F6B4F),
+                          numbers: ready,
+                          numberColor: const Color(0xFF81C784),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _StatusColumn(
-                      title: 'PREPARING',
-                      headerColor: const Color(0xFFE87524),
-                      numbers: preparing,
-                      numberColor: const Color(0xFFE87524),
-                    ),
-                  ),
-                  Expanded(
-                    child: _StatusColumn(
-                      title: 'READY FOR PICKUP',
-                      subtitle: 'PLEASE COLLECT AT COUNTER',
-                      headerColor: const Color(0xFF2F6B4F),
-                      numbers: ready,
-                      numberColor: const Color(0xFF81C784),
-                      boxed: true,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -107,7 +218,6 @@ class _StatusColumn extends StatelessWidget {
     required this.numbers,
     required this.numberColor,
     this.subtitle,
-    this.boxed = false,
   });
 
   final String title;
@@ -115,42 +225,50 @@ class _StatusColumn extends StatelessWidget {
   final Color headerColor;
   final List<String> numbers;
   final Color numberColor;
-  final bool boxed;
-  
+
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Container(
+        SizedBox(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-          color: headerColor,
-          child: Column(
-            children: [
-              if (subtitle != null)
+          height: 90,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+            color: headerColor,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
                 Text(
-                  subtitle!,
+                  title,
+                  textAlign: TextAlign.center,
                   style: const TextStyle(
-                    color: Colors.white70,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
+                const SizedBox(height: 4),
+                if (subtitle != null)
+                  Text(
+                    subtitle!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  )
+                else
+                  const SizedBox(height: 12),
+              ],
+            ),
           ),
         ),
         Expanded(
           child: Container(
             color: Colors.black,
+            padding: const EdgeInsets.all(12),
             child: numbers.isEmpty
                 ? Center(
                     child: Text(
@@ -161,38 +279,35 @@ class _StatusColumn extends StatelessWidget {
                       ),
                     ),
                   )
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(vertical: 24),
+                : GridView.builder(
                     itemCount: numbers.length,
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 10,
+                      mainAxisSpacing: 10,
+                      childAspectRatio: 1.8,
+                    ),
                     itemBuilder: (context, index) {
-                      final n = numbers[index];
-                      final text = Text(
-                        n,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: numberColor,
-                          fontSize: 56,
-                          fontWeight: FontWeight.bold,
-                          height: 1.1,
-                        ),
-                      );
-                      if (!boxed) {
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          child: text,
-                        );
-                      }
+                      final number = numbers[index];
+
                       return Container(
-                        margin: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 10,
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        alignment: Alignment.center,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: numberColor, width: 2),
                         ),
-                        child: text,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            number,
+                            style: TextStyle(
+                              color: numberColor,
+                              fontSize: 38,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
                       );
                     },
                   ),

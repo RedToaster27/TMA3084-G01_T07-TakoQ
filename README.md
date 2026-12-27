@@ -26,7 +26,7 @@ TakoQ is a Software Engineering Lab project developed by G01_T07.
 
 **Technology Stack**
 
-Flutter + Firebase + Gemini (planned)
+Flutter + Firebase + Gemini 
 
 **Repository Structure**
 
@@ -37,4 +37,4 @@ Flutter + Firebase + Gemini (planned)
 
 **Project Status**
 
-Initial repository setup is in progress. Application implementation, integration and testing will follow in later milestones.
+M3 implementation is on main. Status flow is PREPARING to READY. GitHub Actions runs flutter analyze and flutter test.

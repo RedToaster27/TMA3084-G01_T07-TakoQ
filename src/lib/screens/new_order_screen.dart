@@ -6,6 +6,7 @@ import '../services/firestore_order_service.dart';
 import '../services/gemini_wait_time_service.dart';
 import '../theme/takoq_theme.dart';
 import '../utils/queue_formatter.dart';
+import '../widgets/ai_wait_time_banner.dart';
 
 class _MenuItemSpec {
   const _MenuItemSpec({
@@ -66,14 +67,11 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
 
   bool _isSubmitting = false;
   bool _isLoadingWaitTime = false;
-  WaitTimeEstimate _waitEstimate = const WaitTimeEstimate(
-    label: 'Approx. 8-12 minutes',
-    isLive: false,
-  );
+  WaitTimeEstimate _waitEstimate = GeminiWaitTimeService.fallback;
   String? _lastCreatedBanner;
 
   int get _totalItems =>
-      _quantities.values.fold<int>(0, (totalQty, qty) => totalQty + qty);
+      _quantities.values.fold(0, (totalQty, qty) => totalQty + qty);
 
   int get _totalAmountRm {
     var total = 0;
@@ -98,14 +96,24 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   Future<void> _refreshWaitTimeEstimate() async {
     if (Firebase.apps.isEmpty) return;
     setState(() => _isLoadingWaitTime = true);
+    var ordersAhead = 0;
+    try {
+      final preparingSnap = await FirebaseFirestore.instance
+          .collection('orders')
+          .where('status', isEqualTo: 'PREPARING')
+          .get();
+      ordersAhead = preparingSnap.docs.length;
+    } catch (_) {
+      ordersAhead = 0;
+    }
     final estimate = await _waitTimeService.estimate(
-      ordersAhead: 0,
+      ordersAhead: ordersAhead,
       itemCount: _totalItems,
     );
     if (!mounted) return;
     final cleanLabel = estimate.isLive
         ? estimate.label
-        : 'Approx. 8-12 minutes';
+        : GeminiWaitTimeService.fallback.label;
     setState(() {
       _waitEstimate = WaitTimeEstimate(
         label: cleanLabel,
@@ -135,8 +143,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
           <String, dynamic>{
             'name': item.name,
             'qty': _quantities[item.name]!,
-            'unitPriceRm': item.unitPriceRm,
-            'lineTotalRm': item.unitPriceRm * _quantities[item.name]!,
+            'unitPrice': item.unitPriceRm,
           },
     ];
 
@@ -194,8 +201,8 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
           constraints: const BoxConstraints(maxWidth: 1120),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              if (_lastCreatedBanner != null) ...<Widget>[
+            children: [
+              if (_lastCreatedBanner != null) ...[
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
@@ -206,7 +213,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                     borderRadius: BorderRadius.circular(TakoQRadii.card),
                   ),
                   child: Row(
-                    children: <Widget>[
+                    children: [
                       const Icon(
                         Icons.check_circle_outline,
                         color: TakoQColors.primaryGreen,
@@ -231,10 +238,10 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                 runSpacing: 12,
                 alignment: WrapAlignment.spaceBetween,
                 crossAxisAlignment: WrapCrossAlignment.start,
-                children: <Widget>[
+                children: [
                   const Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
+                    children: [
                       Text(
                         'ORDER MANAGEMENT',
                         style: TextStyle(
@@ -286,81 +293,9 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
               ),
 
               const SizedBox(height: 18),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: TakoQColors.bannerMint,
-                  borderRadius: BorderRadius.circular(TakoQRadii.card),
-                ),
-                child: Row(
-                  children: <Widget>[
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: TakoQColors.primaryGreen,
-                        borderRadius: BorderRadius.circular(TakoQRadii.button),
-                      ),
-                      child: const Icon(
-                        Icons.auto_awesome,
-                        color: TakoQColors.surfaceWhite,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          const Text(
-                            'AI Smart Queue Estimate',
-                            style: TextStyle(
-                              color: TakoQColors.primaryGreen,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            _isLoadingWaitTime
-                                ? 'Updating estimate...'
-                                : 'Estimated wait time: ${_waitEstimate.label}.',
-                            style: const TextStyle(
-                              color: TakoQColors.textPrimary,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const Text(
-                            'Updated via Gemini AI',
-                            style: TextStyle(
-                              color: TakoQColors.textSecondary,
-                              fontSize: 11.5,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: TakoQColors.surfaceWhite,
-                        borderRadius: BorderRadius.circular(TakoQRadii.pill),
-                      ),
-                      child: Text(
-                        _waitEstimate.isLive ? 'LIVE' : 'STANDARD',
-                        style: const TextStyle(
-                          color: TakoQColors.primaryGreen,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+              AiWaitTimeBanner(
+                estimate: _waitEstimate,
+                isLoading: _isLoadingWaitTime,
               ),
               const SizedBox(height: 18),
               Container(
@@ -371,9 +306,9 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
+                  children: [
                     Row(
-                      children: <Widget>[
+                      children: [
                         const Text(
                           'Customer name',
                           style: TextStyle(
@@ -432,10 +367,10 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                     const SizedBox(height: 24),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: <Widget>[
+                      children: [
                         const Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
+                          children: [
                             Text(
                               'Select items',
                               style: TextStyle(
@@ -488,7 +423,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                         return Wrap(
                           spacing: spacing,
                           runSpacing: spacing,
-                          children: <Widget>[
+                          children: [
                             for (final item in _menuItems)
                               SizedBox(
                                 width: cardWidth < 160
@@ -533,7 +468,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                               )
                             : Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
-                                children: <Widget>[
+                                children: [
                                   Text(
                                     'CONFIRM & SEND TO KITCHEN • RM$_totalAmountRm',
                                     style: const TextStyle(
@@ -592,10 +527,10 @@ class _QueuePreviewCard extends StatelessWidget {
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
+          children: [
             const Column(
               crossAxisAlignment: CrossAxisAlignment.end,
-              children: <Widget>[
+              children: [
                 Text(
                   'Auto-generated',
                   style: TextStyle(
@@ -645,10 +580,10 @@ class _QueuePreviewCard extends StatelessWidget {
 
           return Column(
             mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
+            children: [
               const Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
-                children: <Widget>[
+                children: [
                   Text(
                     'Auto-generated',
                     style: TextStyle(
@@ -713,7 +648,7 @@ class _MenuCardTile extends StatelessWidget {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
+        children: [
           Container(
             height: 92,
             decoration: BoxDecoration(
@@ -722,7 +657,7 @@ class _MenuCardTile extends StatelessWidget {
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
-              children: List<Widget>.generate(
+              children: List.generate(
                 3,
                 (_) => Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 5),
@@ -750,7 +685,7 @@ class _MenuCardTile extends StatelessWidget {
           const SizedBox(height: 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: <Widget>[
+            children: [
               Expanded(
                 child: Text(
                   item.name,
@@ -789,7 +724,7 @@ class _MenuCardTile extends StatelessWidget {
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: <Widget>[
+              children: [
                 IconButton(
                   padding: EdgeInsets.zero,
                   onPressed: quantity > 0 ? onDecrement : null,

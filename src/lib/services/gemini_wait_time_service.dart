@@ -54,4 +54,38 @@ Reply with only one whole number, with no words or symbols.
       return fallback;
     }
   }
+
+  Future<WaitTimeEstimate> estimateQueue({
+    required int ordersInQueue,
+    required int totalItems,
+  }) async {
+    try {
+      final prompt =
+          '''
+Estimate the takoyaki kitchen queue waiting time.
+
+Number of preparing orders: $ordersInQueue
+Total items across all preparing orders: $totalItems
+
+Estimate a reasonable queue waiting time in minutes.
+Reply with only one whole number, with no words or symbols.
+''';
+
+      final response = await _model
+          .generateContent([Content.text(prompt)])
+          .timeout(const Duration(seconds: 10));
+
+      debugPrint('Gemini queue response: ${response.text} ');
+      final minutes = int.tryParse(response.text?.trim() ?? '');
+
+      if (minutes == null || minutes < 1 || minutes > 60) {
+        return fallback;
+      }
+
+      return WaitTimeEstimate(label: 'About $minutes minutes', isLive: true);
+    } catch (error) {
+      debugPrint('Gemini queue estimate failed: $error');
+      return fallback;
+    }
+  }
 }
