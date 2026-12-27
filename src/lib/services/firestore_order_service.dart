@@ -15,7 +15,6 @@ class FirestoreOrderService {
     }
 
     final counterRef = _firestore.collection('counters').doc('queue');
-
     final orderRef = _firestore.collection('orders').doc();
 
     return _firestore.runTransaction<int>((transaction) async {
@@ -40,7 +39,6 @@ class FirestoreOrderService {
     });
   }
 
-  /// Live preparing orders for Kitchen.
   Stream<QuerySnapshot<Map<String, dynamic>>> watchPreparingOrders() {
     return _firestore
         .collection('orders')
@@ -48,7 +46,6 @@ class FirestoreOrderService {
         .snapshots();
   }
 
-  /// Kitchen action: PREPARING to READY.
   Future<void> markReady(String orderId) async {
     await _firestore.collection('orders').doc(orderId).update({
       'status': 'READY',
