@@ -1,5 +1,5 @@
-﻿import 'package:firebase_core/firebase_core.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+﻿import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import '../services/firestore_order_service.dart';
@@ -84,7 +84,10 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   @override
   void initState() {
     super.initState();
-    _refreshWaitTimeEstimate();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _refreshWaitTimeEstimate();
+    });
   }
 
   @override
@@ -270,28 +273,9 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'New Order',
-                    style: TextStyle(
-                      color: TakoQColors.textPrimary,
-                      fontSize: 32,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Create an order and send it directly to the kitchen.',
-                    style: TextStyle(
-                      color: TakoQColors.textSecondary,
-                      fontSize: 14,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
                   const _QueuePreviewCard(),
                 ],
               ),
-
               const SizedBox(height: 18),
               AiWaitTimeBanner(
                 estimate: _waitEstimate,
@@ -415,7 +399,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                     LayoutBuilder(
                       builder: (context, constraints) {
                         final isWide = constraints.maxWidth >= 760;
-                        final spacing = 14.0;
+                        const spacing = 14.0;
                         final cardWidth = isWide
                             ? (constraints.maxWidth - spacing * 3) / 4
                             : (constraints.maxWidth - spacing) / 2;
@@ -572,10 +556,12 @@ class _QueuePreviewCard extends StatelessWidget {
         color: TakoQColors.surfaceWhite,
         borderRadius: BorderRadius.circular(TakoQRadii.card),
       ),
-      child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      child: StreamBuilder<DocumentSnapshot<Object?>>(
         stream: counterDoc,
         builder: (context, snapshot) {
-          final current = snapshot.data?.data()?['current'] as int? ?? 0;
+          final rawData = snapshot.data?.data();
+          final data = rawData is Map<String, dynamic> ? rawData : null;
+          final current = (data?['current'] as num?)?.toInt() ?? 0;
           final nextNo = formatQueueNo(current + 1);
 
           return Column(
@@ -717,7 +703,7 @@ class _MenuCardTile extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Container(
-            height: 36,
+            height: 48,
             decoration: BoxDecoration(
               color: TakoQColors.scaffoldCream,
               borderRadius: BorderRadius.circular(TakoQRadii.button),
@@ -725,11 +711,20 @@ class _MenuCardTile extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                IconButton(
-                  padding: EdgeInsets.zero,
-                  onPressed: quantity > 0 ? onDecrement : null,
-                  icon: const Icon(Icons.remove, size: 16),
-                  color: TakoQColors.textPrimary,
+                Semantics(
+                  label: 'Decrease quantity',
+                  button: true,
+                  child: IconButton(
+                    tooltip: 'Decrease quantity',
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      fixedSize: const Size(48, 48),
+                      padding: EdgeInsets.zero,
+                    ),
+                    onPressed: quantity > 0 ? onDecrement : null,
+                    icon: const Icon(Icons.remove, size: 18),
+                    color: TakoQColors.textPrimary,
+                  ),
                 ),
                 Text(
                   '$quantity',
@@ -739,11 +734,20 @@ class _MenuCardTile extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                IconButton(
-                  padding: EdgeInsets.zero,
-                  onPressed: onIncrement,
-                  icon: const Icon(Icons.add, size: 16),
-                  color: TakoQColors.primaryGreen,
+                Semantics(
+                  label: 'Increase quantity',
+                  button: true,
+                  child: IconButton(
+                    tooltip: 'Increase quantity',
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      fixedSize: const Size(48, 48),
+                      padding: EdgeInsets.zero,
+                    ),
+                    onPressed: onIncrement,
+                    icon: const Icon(Icons.add, size: 18),
+                    color: TakoQColors.primaryGreen,
+                  ),
                 ),
               ],
             ),
