@@ -13,5 +13,5 @@ Owner: Arlyssa (Quality/Process)
 Every PR description must include:
 - What changed
 - Figma match: Y/N
-- TC-IDs (when tests exits)
+- TC-IDs (when tests exist)
 - AI used: Y/N (if Y, add LOGAI entry)
