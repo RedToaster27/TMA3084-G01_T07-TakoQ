@@ -3,8 +3,8 @@
 import '../screens/customer_board_screen.dart';
 import '../screens/kitchen_screen.dart';
 import '../screens/new_order_screen.dart';
-import '../theme/takoq_theme.dart';
 import '../screens/search_screen.dart';
+import '../theme/takoq_theme.dart';
 
 class TakoQAppShell extends StatefulWidget {
   const TakoQAppShell({super.key, this.initialIndex = 0});
@@ -148,22 +148,29 @@ class _NavTabButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: isSelected ? TakoQColors.surfaceWhite : Colors.transparent,
-      borderRadius: BorderRadius.circular(TakoQRadii.button),
-      child: InkWell(
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Material(
+        color: isSelected ? TakoQColors.surfaceWhite : Colors.transparent,
         borderRadius: BorderRadius.circular(TakoQRadii.button),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: isSelected
-                  ? TakoQColors.primaryGreen
-                  : TakoQColors.textPrimary,
-              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-              fontSize: 13.5,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(TakoQRadii.button),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Align(
+              alignment: Alignment.center,
+              widthFactor: 1,
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: isSelected
+                      ? TakoQColors.primaryGreen
+                      : TakoQColors.textPrimary,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                  fontSize: 13.5,
+                ),
+              ),
             ),
           ),
         ),
