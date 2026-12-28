@@ -67,6 +67,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
 
   bool _isSubmitting = false;
   bool _isLoadingWaitTime = false;
+  int _preparingCount = 0;
   WaitTimeEstimate _waitEstimate = GeminiWaitTimeService.fallback;
   String? _lastCreatedBanner;
 
@@ -118,6 +119,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
         ? estimate.label
         : GeminiWaitTimeService.fallback.label;
     setState(() {
+      _preparingCount = ordersAhead;
       _waitEstimate = WaitTimeEstimate(
         label: cleanLabel,
         isLive: estimate.isLive,
@@ -279,6 +281,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
               const SizedBox(height: 18),
               AiWaitTimeBanner(
                 estimate: _waitEstimate,
+                preparingCount: _preparingCount,
                 isLoading: _isLoadingWaitTime,
               ),
               const SizedBox(height: 18),

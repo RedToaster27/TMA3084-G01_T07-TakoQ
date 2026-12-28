@@ -111,8 +111,8 @@ class _CustomerBoardScreenState extends State<CustomerBoardScreen> {
 
             final documents =
                 List<QueryDocumentSnapshot<Map<String, dynamic>>>.from(
-              snapshot.data?.docs ?? [],
-            );
+                  snapshot.data?.docs ?? [],
+                );
 
             documents.sort((a, b) {
               final aNumber = (a.data()['queueNumber'] as num?)?.toInt() ?? 0;
@@ -123,10 +123,11 @@ class _CustomerBoardScreenState extends State<CustomerBoardScreen> {
             final preparing = documents
                 .where((doc) => doc.data()['status'] == 'PREPARING')
                 .map((doc) {
-              final number =
-                  (doc.data()['queueNumber'] as num?)?.toInt() ?? 0;
-              return number.toString().padLeft(3, '0');
-            }).toList();
+                  final number =
+                      (doc.data()['queueNumber'] as num?)?.toInt() ?? 0;
+                  return number.toString().padLeft(3, '0');
+                })
+                .toList();
 
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (!mounted) return;
@@ -140,10 +141,11 @@ class _CustomerBoardScreenState extends State<CustomerBoardScreen> {
             final ready = documents
                 .where((doc) => doc.data()['status'] == 'READY')
                 .map((doc) {
-              final number =
-                  (doc.data()['queueNumber'] as num?)?.toInt() ?? 0;
-              return number.toString().padLeft(3, '0');
-            }).toList();
+                  final number =
+                      (doc.data()['queueNumber'] as num?)?.toInt() ?? 0;
+                  return number.toString().padLeft(3, '0');
+                })
+                .toList();
 
             return Column(
               children: [
@@ -163,6 +165,7 @@ class _CustomerBoardScreenState extends State<CustomerBoardScreen> {
                       Expanded(
                         child: AiWaitTimeBanner(
                           estimate: _waitTimeEstimate,
+                          preparingCount: preparing.length,
                           isLoading: _isEstimating,
                         ),
                       ),
@@ -283,11 +286,11 @@ class _StatusColumn extends StatelessWidget {
                     itemCount: numbers.length,
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      crossAxisSpacing: 10,
-                      mainAxisSpacing: 10,
-                      childAspectRatio: 1.8,
-                    ),
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 10,
+                          mainAxisSpacing: 10,
+                          childAspectRatio: 1.8,
+                        ),
                     itemBuilder: (context, index) {
                       final number = numbers[index];
 

@@ -1,3 +1,4 @@
+
 name: TakoQ CI
 
 on:
@@ -30,3 +31,7 @@ jobs:
       - name: Run tests
         working-directory: src
         run: flutter test
+
+      - name: Generate test coverage
+        working-directory: src
+        run: flutter test --coverage

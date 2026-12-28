@@ -7,10 +7,12 @@ class AiWaitTimeBanner extends StatelessWidget {
   const AiWaitTimeBanner({
     super.key,
     required this.estimate,
+    required this.preparingCount,
     this.isLoading = false,
   });
 
   final WaitTimeEstimate estimate;
+  final int preparingCount;
   final bool isLoading;
 
   @override
@@ -52,6 +54,14 @@ class AiWaitTimeBanner extends StatelessWidget {
               style: const TextStyle(
                 color: TakoQColors.textPrimary,
                 fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            Text(
+              'Preparing orders: $preparingCount',
+              style: const TextStyle(
+                color: TakoQColors.textPrimary,
+                fontSize: 13,
                 fontWeight: FontWeight.w600,
               ),
             ),
