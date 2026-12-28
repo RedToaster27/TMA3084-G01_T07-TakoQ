@@ -20,6 +20,12 @@ jobs:
         with:
           channel: stable
 
+      - name: Use example Firebase config
+        working-directory: src
+        run: |
+          cp lib/firebase_options.example.dart lib/firebase_options.dart
+          cp android/app/google-services.example.json android/app/google-services.json
+
       - name: Install dependencies
         working-directory: src
         run: flutter pub get

@@ -47,7 +47,7 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyBicQ0oaFXFNuOyQUeG0wjR0SHuyS78OKY',
+    apiKey: 'YOUR_API_KEY',
     appId: '1:1011901572567:web:62d4091887315b25001792',
     messagingSenderId: '1011901572567',
     projectId: 'takoq-g01-t07---dev',
@@ -56,14 +56,14 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyAPR81V9CwGakHevC74H4Q72dBhlRnLnNo',
+    apiKey: 'YOUR_API_KEY',
     appId: '1:1011901572567:android:2542e2b3edc14f92001792',
     messagingSenderId: '1011901572567',
     projectId: 'takoq-g01-t07---dev',
     storageBucket: 'takoq-g01-t07---dev.firebasestorage.app',
   );
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyAxy0oWVsVyFjZ_zdLZDLVxPnSNJ5fpkSs',
+    apiKey: 'YOUR_API_KEY',
     appId: '1:1011901572567:ios:b6bffc7616ea3106001792',
     messagingSenderId: '1011901572567',
     projectId: 'takoq-g01-t07---dev',
