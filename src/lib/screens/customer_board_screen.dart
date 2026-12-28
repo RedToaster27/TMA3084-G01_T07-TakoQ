@@ -18,6 +18,9 @@ class _CustomerBoardScreenState extends State<CustomerBoardScreen> {
   bool _isEstimating = false;
   String? _lastQueueSignature;
 
+  final Set<String> _newlyReadyNumbers = {};
+  final Set<String> _previousReadyNumbers = {};
+
   Future<void> _updateQueueEstimate(
     List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
   ) async {
@@ -82,6 +85,30 @@ class _CustomerBoardScreenState extends State<CustomerBoardScreen> {
     }
   }
 
+  void _highlightNewReadyNumbers(List<String> ready) {
+    final newNumbers = ready
+        .where((number) => !_previousReadyNumbers.contains(number))
+        .toSet();
+
+    _previousReadyNumbers
+      ..clear()
+      ..addAll(ready);
+
+    if (newNumbers.isEmpty) return;
+
+    setState(() {
+      _newlyReadyNumbers.addAll(newNumbers);
+    });
+
+    Future.delayed(const Duration(seconds: 3), () {
+      if (!mounted) return;
+
+      setState(() {
+        _newlyReadyNumbers.removeAll(newNumbers);
+      });
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final ordersStream = FirebaseFirestore.instance
@@ -111,8 +138,8 @@ class _CustomerBoardScreenState extends State<CustomerBoardScreen> {
 
             final documents =
                 List<QueryDocumentSnapshot<Map<String, dynamic>>>.from(
-              snapshot.data?.docs ?? [],
-            );
+                  snapshot.data?.docs ?? [],
+                );
 
             documents.sort((a, b) {
               final aNumber = (a.data()['queueNumber'] as num?)?.toInt() ?? 0;
@@ -123,10 +150,11 @@ class _CustomerBoardScreenState extends State<CustomerBoardScreen> {
             final preparing = documents
                 .where((doc) => doc.data()['status'] == 'PREPARING')
                 .map((doc) {
-              final number =
-                  (doc.data()['queueNumber'] as num?)?.toInt() ?? 0;
-              return number.toString().padLeft(3, '0');
-            }).toList();
+                  final number =
+                      (doc.data()['queueNumber'] as num?)?.toInt() ?? 0;
+                  return number.toString().padLeft(3, '0');
+                })
+                .toList();
 
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (!mounted) return;
@@ -140,10 +168,16 @@ class _CustomerBoardScreenState extends State<CustomerBoardScreen> {
             final ready = documents
                 .where((doc) => doc.data()['status'] == 'READY')
                 .map((doc) {
-              final number =
-                  (doc.data()['queueNumber'] as num?)?.toInt() ?? 0;
-              return number.toString().padLeft(3, '0');
-            }).toList();
+                  final number =
+                      (doc.data()['queueNumber'] as num?)?.toInt() ?? 0;
+                  return number.toString().padLeft(3, '0');
+                })
+                .toList();
+
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              _highlightNewReadyNumbers(ready);
+            });
 
             return Column(
               children: [
@@ -185,9 +219,9 @@ class _CustomerBoardScreenState extends State<CustomerBoardScreen> {
                       Expanded(
                         child: _StatusColumn(
                           title: 'PREPARING',
-                          headerColor: const Color(0xFFE87524),
+                          headerColor: const Color(0xFFB45309),
                           numbers: preparing,
-                          numberColor: const Color(0xFFE87524),
+                          numberColor: const Color(0xFFB45309),
                         ),
                       ),
                       Expanded(
@@ -197,6 +231,7 @@ class _CustomerBoardScreenState extends State<CustomerBoardScreen> {
                           headerColor: const Color(0xFF2F6B4F),
                           numbers: ready,
                           numberColor: const Color(0xFF81C784),
+                          highlightedNumbers: _newlyReadyNumbers,
                         ),
                       ),
                     ],
@@ -218,6 +253,7 @@ class _StatusColumn extends StatelessWidget {
     required this.numbers,
     required this.numberColor,
     this.subtitle,
+    this.highlightedNumbers = const {},
   });
 
   final String title;
@@ -225,6 +261,7 @@ class _StatusColumn extends StatelessWidget {
   final Color headerColor;
   final List<String> numbers;
   final Color numberColor;
+  final Set<String> highlightedNumbers;
 
   @override
   Widget build(BuildContext context) {
@@ -254,7 +291,7 @@ class _StatusColumn extends StatelessWidget {
                     subtitle!,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                      color: Colors.white70,
+                      color: Color(0xFFFFFFFF),
                       fontSize: 10,
                       fontWeight: FontWeight.w600,
                     ),
@@ -283,11 +320,11 @@ class _StatusColumn extends StatelessWidget {
                     itemCount: numbers.length,
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      crossAxisSpacing: 10,
-                      mainAxisSpacing: 10,
-                      childAspectRatio: 1.8,
-                    ),
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 10,
+                          mainAxisSpacing: 10,
+                          childAspectRatio: 1.8,
+                        ),
                     itemBuilder: (context, index) {
                       final number = numbers[index];
 
@@ -295,7 +332,10 @@ class _StatusColumn extends StatelessWidget {
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: numberColor, width: 2),
+                          border: Border.all(
+                            color: numberColor,
+                            width: highlightedNumbers.contains(number) ? 5 : 2,
+                          ),
                         ),
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
