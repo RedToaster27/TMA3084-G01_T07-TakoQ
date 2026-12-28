@@ -122,14 +122,18 @@ class _SearchScreenState extends State<SearchScreen> {
               final searchText = _searchController.text.trim().toLowerCase();
               final filteredOrders = (snapshot.data?.docs ?? []).where((doc) {
                 final data = doc.data();
-                final name =
-                    (data['customerName'] as String? ?? 'Walk-In customer')
-                        .toLowerCase();
+                final rawName = (data['customerName'] as String?)?.trim();
+
+                final name = (rawName == null || rawName.isEmpty)
+                    ? 'Walk-In customer'
+                    : rawName;
+
                 final status = (data['status'] as String? ?? 'PREPARING')
                     .toUpperCase();
 
                 final matchesSearch =
-                    searchText.isEmpty || name.contains(searchText);
+                    searchText.isEmpty ||
+                    name.toLowerCase().contains(searchText);
                 final isValidStatus =
                     status == 'PREPARING' || status == 'READY';
 
@@ -168,9 +172,10 @@ class _SearchScreenState extends State<SearchScreen> {
                   const SizedBox(height: 12),
                   ...filteredOrders.map((doc) {
                     final data = doc.data();
-                    final name =
-                        (data['customerName'] as String? ?? 'Walk-In customer')
-                            .toLowerCase();
+                    final rawName = (data['customerName'] as String?)?.trim();
+                    final name = (rawName == null || rawName.isEmpty)
+                        ? 'Walk-In customer'
+                        : rawName;
                     final queueNumber = data['queueNumber'];
                     final orderStatus =
                         (data['status'] as String? ?? 'PREPARING')
