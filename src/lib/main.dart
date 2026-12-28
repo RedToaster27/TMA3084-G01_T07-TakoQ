@@ -13,7 +13,15 @@ Future<void> main() async {
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
-  await FirebaseAppCheck.instance.activate(providerWeb: WebDebugProvider());
+  const appCheckToken = String.fromEnvironment('APP_CHECK_DEBUG_TOKEN');
+  await FirebaseAppCheck.instance.activate(
+    providerAndroid: appCheckToken.isEmpty
+        ? const AndroidPlayIntegrityProvider()
+        : const AndroidDebugProvider(debugToken: appCheckToken),
+    providerWeb: WebDebugProvider(
+      debugToken: appCheckToken.isEmpty ? null : appCheckToken,
+    ),
+  );
 
   if (FirebaseAuth.instance.currentUser == null) {
     await FirebaseAuth.instance.signInAnonymously();

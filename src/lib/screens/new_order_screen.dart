@@ -456,12 +456,15 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                             : Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Text(
-                                    'CONFIRM & SEND TO KITCHEN • RM$_totalAmountRm',
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: 0.4,
+                                  Flexible(
+                                    child: Text(
+                                      'CONFIRM & SEND TO KITCHEN • RM$_totalAmountRm',
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 0.4,
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(width: 10),
