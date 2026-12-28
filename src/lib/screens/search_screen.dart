@@ -83,20 +83,23 @@ class _SearchScreenState extends State<SearchScreen> {
             runSpacing: 8,
             children: ['All', 'Preparing', 'Ready'].map((filter) {
               final isSelected = _selectedFilter == filter;
-              return ChoiceChip(
-                label: Text(filter),
-                selected: isSelected,
-                selectedColor: TakoQColors.primaryGreen,
-                backgroundColor: TakoQColors.surfaceWhite,
-                labelStyle: TextStyle(
-                  color: isSelected ? Colors.white : TakoQColors.textPrimary,
-                  fontWeight: FontWeight.w600,
+              return SizedBox(
+                height: 48, // Minimum chip height
+                child: ChoiceChip(
+                  label: Text(filter),
+                  selected: isSelected,
+                  selectedColor: TakoQColors.primaryGreen,
+                  backgroundColor: TakoQColors.surfaceWhite,
+                  labelStyle: TextStyle(
+                    color: isSelected ? Colors.white : TakoQColors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  onSelected: (selected) {
+                    setState(() {
+                      _selectedFilter = filter;
+                    });
+                  },
                 ),
-                onSelected: (selected) {
-                  setState(() {
-                    _selectedFilter = filter;
-                  });
-                },
               );
             }).toList(),
           ),
@@ -166,7 +169,8 @@ class _SearchScreenState extends State<SearchScreen> {
                   ...filteredOrders.map((doc) {
                     final data = doc.data();
                     final name =
-                        data['customerName'] as String? ?? 'Walk-In customer';
+                        (data['customerName'] as String? ?? 'Walk-In customer')
+                            .toLowerCase();
                     final queueNumber = data['queueNumber'];
                     final orderStatus =
                         (data['status'] as String? ?? 'PREPARING')
