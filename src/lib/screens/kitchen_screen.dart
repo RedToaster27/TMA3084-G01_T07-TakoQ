@@ -223,6 +223,7 @@ class _KitchenScreenState extends State<KitchenScreen> {
 
             AiWaitTimeBanner(
               estimate: _waitTimeEstimate,
+              preparingCount: docs.length,
               isLoading: _isEstimating,
             ),
             const SizedBox(height: 20),

@@ -197,6 +197,7 @@ class _CustomerBoardScreenState extends State<CustomerBoardScreen> {
                       Expanded(
                         child: AiWaitTimeBanner(
                           estimate: _waitTimeEstimate,
+                          preparingCount: preparing.length,
                           isLoading: _isEstimating,
                         ),
                       ),

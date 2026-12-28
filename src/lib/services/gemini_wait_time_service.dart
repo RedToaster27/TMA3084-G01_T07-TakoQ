@@ -9,17 +9,34 @@ class WaitTimeEstimate {
 }
 
 class GeminiWaitTimeService {
-  GeminiWaitTimeService()
-    : _model = FirebaseAI.googleAI().generativeModel(
-        model: 'gemini-3.5-flash-lite',
-      );
+  GeminiWaitTimeService({
+    Future<String?> Function(String prompt)? generateForTesting,
+  }) : _generateForTesting = generateForTesting,
+       _model = generateForTesting == null
+           ? FirebaseAI.googleAI().generativeModel(
+               model: 'gemini-3.5-flash-lite',
+             )
+           : null;
 
-  final GenerativeModel _model;
+  final GenerativeModel? _model;
+  final Future<String?> Function(String prompt)? _generateForTesting;
 
   static const WaitTimeEstimate fallback = WaitTimeEstimate(
     label: 'Approx. 8–12 minutes',
     isLive: false,
   );
+
+  Future<String?> _generateText(String prompt) async {
+    if (_generateForTesting != null) {
+      return _generateForTesting(prompt).timeout(const Duration(seconds: 10));
+    }
+
+    final response = await _model!
+        .generateContent([Content.text(prompt)])
+        .timeout(const Duration(seconds: 10));
+
+    return response.text;
+  }
 
   Future<WaitTimeEstimate> estimate({
     required int ordersAhead,
@@ -37,12 +54,10 @@ Estimate a reasonable wait time in minutes.
 Reply with only one whole number, with no words or symbols.
 ''';
 
-      final response = await _model
-          .generateContent([Content.text(prompt)])
-          .timeout(const Duration(seconds: 10));
+      final responseText = await _generateText(prompt);
 
-      debugPrint('Gemini raw response: ${response.text}');
-      final minutes = int.tryParse(response.text?.trim() ?? '');
+      debugPrint('Gemini raw response: $responseText');
+      final minutes = int.tryParse(responseText?.trim() ?? '');
 
       if (minutes == null || minutes < 1 || minutes > 60) {
         return fallback;
@@ -71,12 +86,10 @@ Estimate a reasonable queue waiting time in minutes.
 Reply with only one whole number, with no words or symbols.
 ''';
 
-      final response = await _model
-          .generateContent([Content.text(prompt)])
-          .timeout(const Duration(seconds: 10));
+      final responseText = await _generateText(prompt);
 
-      debugPrint('Gemini queue response: ${response.text} ');
-      final minutes = int.tryParse(response.text?.trim() ?? '');
+      debugPrint('Gemini queue response: $responseText');
+      final minutes = int.tryParse(responseText?.trim() ?? '');
 
       if (minutes == null || minutes < 1 || minutes > 60) {
         return fallback;
