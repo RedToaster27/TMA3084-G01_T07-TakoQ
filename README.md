@@ -60,6 +60,13 @@ flutter pub get
 flutter run
 ```
 
+## Build the Release APK
+
+```bash
+cd src
+flutter build apk --release --obfuscate --split-debug-info=build/symbols
+```
+
 ## Run the Tests
 
 ```bash
