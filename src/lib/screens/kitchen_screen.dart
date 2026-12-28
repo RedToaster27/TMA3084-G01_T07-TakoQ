@@ -333,6 +333,7 @@ class _KitchenOrderCard extends StatelessWidget {
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
+            height: 48,
             child: FilledButton(
               onPressed: isMarking ? null : onMarkReady,
               style: FilledButton.styleFrom(
